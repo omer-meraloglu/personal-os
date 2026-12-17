@@ -1,0 +1,6 @@
+# Personal OS website and product tour
+The static site in site/ is independent of the Electron renderer. Serve only that directory from a static host. No build, account access or environment variables are needed. The five orbital buttons open the matching feature panels. Video chapter links use playback offsets in seconds. Keep the English track and chapter offsets synchronized after edits.
+
+The 55-second MP4 was composited from the 0.1.1 Electron app in a temporary profile with a clean PTY. Screen captures follow recorded actions with an added pointer, editorial timing, pans, zooms, chapter captions and an original synthesized score. Agent and usage simulations are explicitly labeled. No paid tools, personal project records or user desktop imagery appear. The two paintings are public domain, documented in design/ASSETS.md. The Instrument fonts include their licenses. The website contains no installer or collection form.
+
+For release testing, check small and wide layouts, keyboard controls, the scene selector, each feature link, chapter seeking, captions, Escape, screenshot expansion and the public URL in a signed-out browser. Deploy the static directory only. Keep the Electron sources, private data and installer out of the deployment.

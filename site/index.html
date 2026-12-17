@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#171613" />
+    <title>Personal OS — A local-first workspace for Mac</title>
+    <meta
+      name="description"
+      content="Arrange real terminals, follow agent activity and track project costs in a local-first Mac workspace. Watch the 55-second beta tour."
+    />
+    <meta
+      property="og:title"
+      content="Personal OS — A local-first workspace for Mac"
+    />
+    <meta
+      property="og:description"
+      content="Step inside a workspace for terminals, agents and projects."
+    />
+    <meta property="og:image" content="/poster.jpg" />
+    <link rel="icon" href="mark.svg" />
+    <link
+      rel="preload"
+      href="fonts/display.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="preload" href="harbor.webp" as="image" />
+    <link rel="stylesheet" href="style.css" />
+    <script defer src="site.js"></script>
+  </head>
+  <body>
+    <main>
+      <section id="overview" class="hero" aria-labelledby="product">
+        <div class="sky"></div>
+        <div class="second"></div>
+        <div class="veil"></div>
+        <header class="wrap">
+          <a class="brand" href="#overview"
+            ><img src="mark.svg" width="31" height="31" alt="" />Personal OS</a
+          >
+          <nav aria-label="Main">
+            <a href="#overview" class="selected">Overview</a
+            ><a href="#inside">Features</a><a href="#questions">FAQ</a>
+          </nav>
+          <a class="version" href="#beta"
+            ><span class="light"></span>Beta <span>0.1.1</span
+            ><i data-icon="arrow-up-right"></i
+          ></a>
+        </header>
+        <div class="stage wrap">
+          <div class="lead">
+            <div class="tag"><span></span> A workspace for macOS</div>
+            <h1 id="product">Personal <em>OS</em></h1>
+            <p>
+              Arrange terminals, follow your AI team, and track project costs in
+              one local-first workspace on your Mac.
+            </p>
+            <div class="actions">
+              <button class="watch" data-play="0">
+                <i data-icon="play"></i>Watch demo <span>0:55</span>
+              </button>
+              <a class="explore" href="#inside"
+                >Explore features <i data-icon="arrow-down"></i
+              ></a>
+            </div>
+          </div>
+          <div class="atlas" role="group" aria-label="Explore product features">
+            <svg id="dial" viewBox="-310 -310 620 620" aria-hidden="true"></svg>
+            <div id="planets"></div>
+            <button
+              class="core"
+              aria-label="Play the Personal OS tour"
+              data-play="0"
+            >
+              <img src="mark.svg" width="44" height="44" alt="" /><i
+                data-icon="play"
+              ></i>
+            </button>
+          </div>
+        </div>
+        <div class="base wrap">
+          <div class="credit">
+            <span class="index" id="index">01</span><span class="rule"></span>
+            <div aria-live="polite">
+              <strong id="painting"
+                >The Embarkation of the Queen of Sheba</strong
+              ><small id="artist">Claude Lorrain, 1648</small>
+            </div>
+          </div>
+          <div class="scenes">
+            <span>Wallpaper</span
+            ><button aria-label="Previous wallpaper" data-scene>
+              <i data-icon="arrow-left"></i></button
+            ><button aria-label="Next wallpaper" data-scene>
+              <i data-icon="arrow-right"></i>
+            </button>
+          </div>
+        </div>
+      </section>
+      <section id="inside" class="wrap section">
+        <div class="tag"><span></span>Inside the beta</div>
+        <h2>One desktop, <em>five views.</em></h2>
+        <div class="gallery">
+          <div class="tabs" aria-label="Product views"></div>
+          <div class="viewer">
+            <button id="enlarge" aria-label="Expand screenshot">
+              <img
+                id="screen"
+                src="tile.webp"
+                width="1440"
+                height="900"
+                alt="A note and working shell tiled on the workspace"
+              /><span><i data-icon="expand"></i></span>
+            </button>
+            <div class="details">
+              <div aria-live="polite">
+                <b id="viewName">Workspace</b>
+                <p id="copy"></p>
+              </div>
+              <button id="clip"><i data-icon="play"></i>Watch chapter</button>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="cinema" id="film">
+        <button
+          data-play="0"
+          aria-label="Play the full 55-second demonstration"
+        >
+          <div class="tag">The product film &nbsp; · &nbsp; 00:55</div>
+          <span class="playring"><i data-icon="play"></i></span>
+          <span class="filmname">See it <em>in motion.</em></span>
+        </button>
+      </section>
+      <section class="wrap section faq" id="questions">
+        <div>
+          <div class="tag"><span></span>FAQ</div>
+          <h2>Good to <em>know.</em></h2>
+        </div>
+        <div class="answers">
+          <details id="beta" open>
+            <summary>Can I download Personal OS?</summary>
+            <p>
+              Personal OS is in private beta for Apple Silicon Macs. The current
+              build is for local testing. There’s no public installer yet. You
+              can
+              <button data-play="0">watch the full walkthrough</button> here.
+            </p>
+          </details>
+          <details>
+            <summary>What works without an AI account?</summary>
+            <p>
+              Start a shell, organize project folders, write notes, register
+              agent roles and record usage costs. Claude Code and Codex use
+              their own sign-in and may incur charges. Personal OS asks before
+              launching either from its sidebar.
+            </p>
+          </details>
+          <details>
+            <summary>Is the agent activity in the film live?</summary>
+            <p>
+              The terminal runs locally. The 32-agent organization and usage
+              charts use clearly labeled sample records. You can inspect local
+              terminal events and import a sanitized Aivora replay page. Live AI
+              orchestration is still in development.
+            </p>
+          </details>
+          <details>
+            <summary>Where does my work stay?</summary>
+            <p>
+              Layouts, notes and manual records stay in local storage on your
+              Mac. They’re stored in plain text, so keep secrets out of them.
+              Shells and provider tools have their own permissions and network
+              behavior.
+            </p>
+          </details>
+          <details>
+            <summary>How do I find my way around?</summary>
+            <p>
+              Click Tutorial above Settings to start the eight-step walkthrough.
+              Press ⌘K for commands, ⌘T for a shell or ⌘0 to bring all windows
+              into view.
+            </p>
+          </details>
+        </div>
+      </section>
+    </main>
+    <footer class="wrap">
+      <a href="#overview" class="brand"
+        ><img src="mark.svg" width="25" alt="" />Personal OS</a
+      ><button id="credits">Art &amp; type</button
+      ><a href="#overview">Back to top <i data-icon="arrow-up"></i></a>
+    </footer>
+    <dialog id="media" aria-label="Personal OS demonstration">
+      <button class="close" aria-label="Close"><i data-icon="x"></i></button
+      ><video
+        controls
+        playsinline
+        preload="none"
+        poster="poster.jpg"
+        src="personal-os.mp4"
+        aria-label="Personal OS beta demo with onscreen captions and instrumental music"
+      >
+        <track
+          label="English"
+          kind="captions"
+          srclang="en"
+          src="tour.vtt"
+        /></video
+      ><img id="large" hidden alt="Expanded view" />
+    </dialog>
+    <dialog id="info" aria-label="Art and type credits">
+      <button class="close" aria-label="Close"><i data-icon="x"></i></button>
+      <h3>Art &amp; type</h3>
+      <p>Public-domain paintings via Wikimedia Commons</p>
+      <a
+        href="https://commons.wikimedia.org/wiki/File:Claude_Lorrain_-_Seaport_with_the_Embarkation_of_the_Queen_of_Sheba_-_WGA05002.jpg"
+        >Claude Lorrain · The Embarkation of the Queen of Sheba</a
+      ><a
+        href="https://commons.wikimedia.org/wiki/File:Cole_Thomas_The_Consummation_The_Course_of_the_Empire_1836.jpg"
+        >Thomas Cole · The Consummation of Empire</a
+      >
+      <p>Typefaces under the SIL Open Font License</p>
+      <a href="fonts/serif-license.txt">Instrument Serif</a
+      ><a href="fonts/sans-license.txt">Instrument Sans</a>
+    </dialog>
+  </body>
+</html>
