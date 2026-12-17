@@ -3,15 +3,19 @@ const { _electron } = require("playwright"),
   path = require("node:path"),
   assert = require("node:assert/strict");
 const profile = fs.mkdtempSync(path.resolve(".test-desktop-"));
+const installed = process.argv.includes("--installed");
 let app,
   p,
   errors = [];
 async function start() {
   app = await _electron.launch({
-    ...(process.argv.includes("--bundle")
+    ...(installed || process.argv.includes("--bundle")
       ? {
           executablePath: path.resolve(
-            "build/Personal OS.app/Contents/MacOS/Electron",
+            installed
+              ? path.join(require("node:os").homedir(), "Applications")
+              : "build",
+            "Personal OS.app/Contents/MacOS/Electron",
           ),
           args: [],
         }
@@ -33,7 +37,10 @@ const nav = (name) => p.locator('.rail [title="' + name + '"]').click();
 async function snap(name) {
   await wait(370);
   await p.screenshot({
-    path: "docs/testing/screens/" + name + ".png",
+    path: path.join(
+      installed ? profile : "docs/testing/screens",
+      name + ".png",
+    ),
     scale: "css",
   });
   console.log(name);

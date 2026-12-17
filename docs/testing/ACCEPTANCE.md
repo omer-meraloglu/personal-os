@@ -37,3 +37,6 @@ Verified means observed on this Mac or inspected in the specified artifact. A sc
 
 ## Reset additions
 Workspace menu, archiving, duplication, reordering, group drag, one layout snapshot, custom icon cycling and path configuration are implemented but unverified end to end. Terminal mode focuses one shell. Splitting currently retiles all cards. Clipboard, third-party CLI auth, Finder launch, file dialogs, cross-monitor operation and full accessibility are unverified. Real provider quotas, AI chat, remote devices, autonomous delegation, voice, subscriptions and remote approvals are not implemented. Orbit, Departments, Agent Map, Studio, Activity, Board, Memory and Relay are local views. Memory contains user notes. Relay only shows recorded handoffs. No autonomous behavior is implied.
+
+## Local installer verification
+Verified on the development Mac using npm run installer, the macOS installer command with CurrentUserHomeDirectory, codesign verification and node tests/desktop.cjs --installed. The Desktop symlink resolved to the installed app and macOS open accepted it. Distribution signing, notarization and testing in another account remain outstanding.

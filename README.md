@@ -2,7 +2,17 @@
 
 A local macOS desktop for parallel terminal work, notes, project organization and inspecting observable activity. The name is provisional. This is a development build.
 
-## Launch on this Mac
+## Install and launch on Apple Silicon
+
+Double-click **Install Personal OS.pkg** and follow the installer. It installs only for the current user in `~/Applications`. Quit Personal OS before reinstalling. The installer contains the runtime, so no development tools are needed to use the app.
+
+Open **Personal OS** from your Desktop shortcut or your user Applications folder. You can drag the app to the Dock for one-click access. The installer leaves your Desktop alone. To create the shortcut on another Mac after installation, use this command once.
+
+    ln -s "$HOME/Applications/Personal OS.app" "$HOME/Desktop/Personal OS.app"
+
+This local development installer is unsigned and the app is ad hoc signed. Neither is notarized. Use a trusted local build. To remove the app, move the shortcut and the app from your user Applications folder to Trash. Workspace data stays in `~/Library/Application Support/Personal OS`.
+
+## Developer launch
 
     cd ~/Desktop/PersonalOS
     open "build/Personal OS.app"
@@ -11,6 +21,8 @@ For a fresh checkout, install Apple Command Line Tools with `xcode-select --inst
 
     npm ci
     npm start
+
+Use `npm run installer` to rebuild the bundle and create `build/Install Personal OS.pkg`. The build expands the package and verifies the app signature before saving it. After installing, run `node tests/desktop.cjs --installed` for an isolated smoke test.
 
 Use `npm run package` to rebuild the ad hoc signed macOS bundle. Building requires a macOS SDK with Swift and an internet connection for initial dependency installation. The app itself needs no server or API key. Build artifacts are ignored by Git. Rebuilds retain previous copies inside build/stage-*.
 

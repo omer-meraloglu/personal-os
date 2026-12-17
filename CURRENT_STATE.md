@@ -6,3 +6,6 @@ Implemented spatial workspace management, notes, native PTY lifecycle, shortcuts
 Last verified build on this Mac was build/Personal OS.app from npm run package. Local ad hoc signature verified. Formatting and TS passed, 13 Vitest and 2 Node tests passed, bundled Playwright scenario passed including relaunch. No known failing checks in that set. See docs/testing and docs/performance. Other platforms, provider CLI consent and external displays remain unverified. No local build blocker. Supported desktop authentication is required before live Aivora integration.
 
 Next implement a transactionally persisted read-only event adapter after defining scoped authorization with the runtime. Preserve offline operation. Start from NEXT_STEPS.md.
+
+## Installation update
+The current-user package installed successfully into ~/Applications on this Mac. The Desktop shortcut targets that copy. The installer and application are local artifacts outside Git. See docs/checkpoints/002.md for verification and signing limits.

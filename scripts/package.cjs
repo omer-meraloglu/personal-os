@@ -91,6 +91,7 @@ for (const [key, value] of Object.entries({
   CFBundleDisplayName: "Personal OS",
   CFBundleIdentifier: "local.personalos.desktop",
   CFBundleShortVersionString: require("../package.json").version,
+  CFBundleVersion: require("../package.json").version,
 })) {
   run("plutil", ["-replace", key, "-string", value, contents + "/Info.plist"]);
 }

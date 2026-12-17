@@ -1,2 +1,5 @@
 # 0.1.0 · 2026-12-17
 Independent desktop baseline with a native macOS bundle, interactive local terminals, workspace layouts, two paintings, command palette, agent registry and replay, historical page import, manual analytics and local deal tracking. Corrected terminal transparency, focus mode, replay overlap and narrow launch fit after native visual review.
+
+## Local installation
+Added a current-user Apple Silicon installer, Desktop shortcut instructions, bundle version metadata and an installed-app smoke test. The installer verifies the expanded payload and includes no install scripts.
