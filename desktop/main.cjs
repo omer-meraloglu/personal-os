@@ -23,6 +23,33 @@ else {
   app.on("second-instance", () => win?.show());
   app.whenReady().then(() => {
     const storage = store(profile);
+    const { stopAll: stopAgents, ...agentBridge } =
+      require("./provider.cjs").agents({
+        getFile: () => storage.tools().codex,
+        async confirm({ provider, count, goal, model, file }) {
+          const source =
+            provider === "codex"
+              ? "Codex CLI: " +
+                file +
+                "\nUses your signed-in provider account and may incur charges. Only proceed if you trust this executable."
+              : "Ollama: " +
+                model +
+                " on 127.0.0.1:11434\nOnly proceed if you trust this local service and model.";
+          const { response } = await dialog.showMessageBox(win, {
+            type: "question",
+            message: "Allow up to " + count + " agent calls for this run?",
+            detail:
+              source +
+              "\n\nThe goal, agent instructions and intermediate answers will be shared with the provider. Avoid secrets.\n\nGoal preview: " +
+              goal.slice(0, 450) +
+              (goal.length > 450 ? "…" : ""),
+            buttons: ["Cancel", "Run agents"],
+            defaultId: 0,
+            cancelId: 0,
+          });
+          return response === 1;
+        },
+      });
     const pty = sessions(
       storage,
       (event) => {
@@ -78,10 +105,18 @@ else {
     win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
     win.webContents.on("will-navigate", (e) => e.preventDefault());
     win.webContents.on("render-process-gone", () => pty.stopAll());
+    win.webContents.on("did-start-loading", stopAgents);
+    win.webContents.on("render-process-gone", stopAgents);
+    win.on("closed", stopAgents);
+    app.on("before-quit", stopAgents);
     const handlers = {
+      ...agentBridge,
       isRepo: (dir) => fs.existsSync(path.join(storage.directory(dir), ".git")),
       load: storage.load,
-      revoke: storage.revoke,
+      revoke: () => {
+        stopAgents();
+        storage.revoke();
+      },
       save: storage.save,
       info: () => ({
         name: "This Mac",
@@ -159,7 +194,10 @@ else {
       input: pty.input,
       resize: pty.resize,
       stop: pty.stop,
-      stopAll: pty.stopAll,
+      stopAll: () => {
+        stopAgents();
+        pty.stopAll();
+      },
       ack: pty.ack,
     };
     for (const [key, fn] of Object.entries(handlers))

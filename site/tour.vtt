@@ -1,45 +1,51 @@
 WEBVTT
 
-00:00:00.000 --> 00:00:02.830
-[Soft instrumental music]
-Personal OS for macOS
+00:00:00.000 --> 00:00:02.640
+[Soft piano music]
+Personal OS · Mac beta 0.2.0
 
-00:00:02.850 --> 00:00:08.600
+00:00:02.650 --> 00:00:07.360
 A local shell prints “Hello, Personal OS”.
 
-00:00:08.650 --> 00:00:12.900
-Drag a window, then tile it beside a note.
+00:00:07.370 --> 00:00:11.230
+Drag the terminal, then tile it beside your notes.
 
-00:00:12.950 --> 00:00:16.820
-Search the command bar for Agent Map.
+00:00:11.240 --> 00:00:14.910
+Open Agents, choose Studio and create a starter team.
 
-00:00:16.850 --> 00:00:18.750
-Switch from local sessions to the demo.
+00:00:14.920 --> 00:00:17.590
+Mira manages three workers.
 
-00:00:18.780 --> 00:00:21.700
-Orbit shows 32 simulated agents in six departments.
+00:00:17.600 --> 00:00:20.120
+Open Runs with Offline tools selected.
+The rules run on your Mac without an AI model.
 
-00:00:21.730 --> 00:00:24.550
-Select the CTO to inspect the assignment.
+00:00:20.130 --> 00:00:23.090
+Paste project notes and click Run task.
 
-00:00:24.580 --> 00:00:27.150
-Agent Map shows how the team is organized.
+00:00:23.100 --> 00:00:28.740
+Mira combines key sentences, action items and blockers
+into one report.
 
-00:00:27.180 --> 00:00:31.500
-Jump to a failed check in the simulated replay.
+00:00:28.750 --> 00:00:32.020
+Relay shows which worker received each assignment.
 
-00:00:31.530 --> 00:00:36.100
-Follow the approval request through completion.
+00:00:32.030 --> 00:00:35.420
+Explore the demo organization in Orbit.
+These 32 agents are simulated.
 
-00:00:36.130 --> 00:00:37.750
-Open the manual usage ledger.
+00:00:35.430 --> 00:00:38.470
+Select the simulated CTO to inspect the assignment.
 
-00:00:37.780 --> 00:00:44.680
-In Simulation, inspect daily costs and filter by provider.
+00:00:38.480 --> 00:00:42.170
+Jump straight to a failed check in the demo replay.
 
-00:00:44.720 --> 00:00:50.420
-The Tutorial button starts the eight-step walkthrough.
+00:00:42.180 --> 00:00:45.190
+Switch from manual usage records to sample data.
 
-00:00:50.470 --> 00:00:55.000
-Personal OS. Your workspace stays on your Mac.
-[Music fades]
+00:00:45.200 --> 00:00:50.010
+Inspect a point on the chart and filter by provider.
+
+00:00:50.020 --> 00:00:55.000
+Return to your workspace.
+[Piano fades]

@@ -1,10 +1,10 @@
-# Personal OS · 0.1.1
+# Personal OS · 0.2.0 beta
 
 A local macOS desktop for parallel terminal work, notes, project organization and inspecting observable activity. The name is provisional. This is a development build.
 
 ## Install and launch on Apple Silicon
 
-Double-click **Install Personal OS.pkg** and follow the installer. It installs only for the current user in `~/Applications`. Quit Personal OS before reinstalling. The installer contains the runtime, so no development tools are needed to use the app.
+[Download the unsigned Mac beta](https://github.com/omer-meraloglu/personal-os/releases/tag/v0.2.0) for macOS 12 or later. macOS may block installation. Check the release checksum first. Double-click the package and follow the installer. It installs only for the current user in `~/Applications`. Quit Personal OS before reinstalling. The installer contains the runtime, so no development tools are needed to use the app.
 
 Open **Personal OS** from your Desktop shortcut or your user Applications folder. You can drag the app to the Dock for one-click access. The installer leaves your Desktop alone. To create the shortcut on another Mac after installation, use this command once.
 
@@ -42,7 +42,9 @@ Open a project to authorize its starting directory or start with Home. Start ses
 | ⌘⌥ arrows | Move active window, add Shift to resize |
 | ⌘F | Search focused terminal |
 
-Agents → Studio registers local definitions. Explore demo opens a separate 32-agent playback. Import Aivora history accepts only a sanitized JSON replay page. Usage opens your workspace ledger. Simulation is separate. Apps → Brand Deals is a local pipeline. The command field runs registered actions only.
+Agents → Studio lets you create, inspect, edit and delete agents. In an empty directory choose Create starter team. Otherwise create a manager and assign workers using Reports to. In Runs choose the manager, paste meeting notes and run offline to see the brief, action items and blockers. Select Ollama or Codex for generative tasks. Each approved manager run plans work, delegates to up to eight workers and combines their outputs. If the plan format is invalid, workers use their roles. Cancel in Runs. Tasks stop when the app closes.
+
+Explore demo opens a separate 32-agent playback. Import Aivora history accepts only a sanitized JSON replay page. Usage opens your workspace ledger. Simulation is separate. Apps → Brand Deals is a local pipeline. The command field runs registered actions only.
 
 Read [security](SECURITY.md) before launching a provider CLI. See [verification](docs/testing/ACCEPTANCE.md), [current state](CURRENT_STATE.md) and [development instructions](AGENTS.md).
 

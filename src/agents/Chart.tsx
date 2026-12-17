@@ -1,5 +1,6 @@
 import { useState, useRef } from "react";
 import {
+  Users,
   Plus,
   Minus,
   Scan,
@@ -216,7 +217,11 @@ export default function Chart({
                   stroke={selected === a.id ? "white" : state}
                   strokeWidth={selected === a.id ? 3 : 1}
                 />
-                <Icon pointerEvents="none" x={-6} y={-6} size={12} />
+                {a.manager ? (
+                  <Users pointerEvents="none" x={-8} y={-8} size={16} />
+                ) : (
+                  <Icon pointerEvents="none" x={-6} y={-6} size={12} />
+                )}
                 {event && <circle cx={10} cy={-9} r="3.3" fill={state} />}
                 {showNames && (
                   <text y="-23" textAnchor="middle" fill="white" fontSize="12">
@@ -337,6 +342,23 @@ export default function Chart({
                 strokeDasharray={r === 63 ? "2 6" : "1 4"}
               />
             ))}
+          {agents.map((a) => {
+            const lead = a.reportsTo && points.get(a.reportsTo),
+              worker = points.get(a.id);
+            return lead && worker ? (
+              <line
+                pointerEvents="none"
+                key={a.id}
+                x1={lead[0]}
+                y1={lead[1]}
+                x2={worker[0]}
+                y2={worker[1]}
+                stroke="#ffdb98"
+                strokeOpacity={0.45}
+                strokeDasharray="4 5"
+              />
+            ) : null;
+          })}
           {branches}
           {from && to && (
             <path

@@ -1,6 +1,10 @@
 const { contextBridge, ipcRenderer } = require("electron");
 const os = {};
 for (const key of [
+  "agentBegin",
+  "agentEnd",
+  "agentGenerate",
+  "agentModels",
   "exportFile",
   "isRepo",
   "load",

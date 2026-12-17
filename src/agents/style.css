@@ -246,3 +246,150 @@
 .agChart svg {
   touch-action: none;
 }
+.studioGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  gap: 14px;
+  width: 100%;
+  min-height: 0;
+}
+.studioGrid .agList {
+  padding: 18px 22px;
+  background: #16131dd4;
+  border: 1px solid #fff2;
+}
+.studioGrid h3 {
+  font-size: 14px;
+  margin: 14px 0;
+}
+.studioGrid .agList > h3:first-child,
+.studioGrid .row h3 {
+  margin: 0;
+}
+.studioGrid .row {
+  margin-bottom: 12px;
+}
+.studioGrid p {
+  color: #e4dbe2;
+  line-height: 1.5;
+  margin: 10px 0;
+}
+.agentsUI .studioGrid .primary,
+.agentsUI .agBar .primary {
+  background: #f4d5ad;
+  color: #281b14;
+  font-weight: 600;
+  padding: 6px 13px;
+  border: 0;
+}
+.agentsUI .primary:hover {
+  filter: brightness(1.09);
+}
+.starter {
+  background: #fff1;
+  border-radius: 12px;
+  padding: 18px;
+  margin-top: 14px;
+}
+.starter h3 {
+  margin: 8px 0;
+}
+.person {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  border-bottom: 1px solid #fff2;
+  padding: 8px 0;
+}
+.person button:first-child {
+  flex: 1;
+  min-width: 0;
+  white-space: normal;
+  text-align: left;
+  justify-content: flex-start;
+  gap: 10px;
+}
+.person button:first-child svg {
+  color: var(--accent);
+  flex: none;
+}
+.person small {
+  display: block;
+  margin-top: 3px;
+}
+.studioGrid .teamList form {
+  margin: 12px 0;
+}
+.studioGrid label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  font-size: 11px;
+  color: #e2dce4;
+}
+.studioGrid label :is(input, select, textarea) {
+  width: 100%;
+  color: white;
+  font-size: 12px;
+  line-height: 1.6;
+  padding: 8px 10px;
+  cursor: auto;
+}
+.studioGrid select {
+  color-scheme: dark;
+}
+.studioGrid .editAgent form,
+.jobFields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  margin: 15px 0;
+}
+.studioGrid .wide {
+  grid-column: 1/-1;
+}
+.jobResult {
+  user-select: text;
+  white-space: pre-wrap;
+  line-height: 1.7;
+  padding: 15px;
+  background: #08060c75;
+  border: 1px solid #fff1;
+  border-radius: 12px;
+}
+.report summary {
+  cursor: pointer;
+  padding: 8px 0;
+  color: #f4d5ad;
+}
+.jobEvent {
+  display: flex;
+  gap: 12px;
+  padding: 8px 0;
+  border-top: 1px solid #fff1;
+}
+.jobEvent small {
+  width: 22%;
+  flex: none;
+}
+.studioGrid .runActions {
+  margin: 12px 0;
+}
+.agentsUI button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+@media (max-width: 1120px) {
+  .studioGrid .agList {
+    padding: 12px;
+  }
+  .studioGrid .editAgent form {
+    grid-template-columns: 1fr;
+  }
+  .person {
+    gap: 0;
+  }
+  .person button {
+    padding: 4px;
+  }
+}

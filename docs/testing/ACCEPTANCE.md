@@ -43,3 +43,12 @@ Verified on the development Mac using npm run installer, the macOS installer com
 
 ## 0.1.1 tutorial
 Verified in the installed app with an isolated profile. No auto-start, eight anchored steps in the viewport, Enter, Back, arrow navigation, Escape, Skip, Finish, restart from the compact sidebar, preservation of Settings and no PTY launch. See [first step](screens/tutorial.png).
+
+## Beta 0.2.0 verification
+
+| Area | Result | Evidence |
+| --- | --- | --- |
+| Studio and Runs | Passed | Packaged profile creates and edits a manager, assigns a worker, runs offline, relaunches, reads output and deletes the manager without removing the worker. |
+| Provider boundary | Passed locally | Fixture refusal, process cleanup, concurrency and quota tests. Approved loopback test produced two worker outputs and one manager response. Live Codex remains untested. |
+| Website | Passed locally | Chrome at 320, 390, 820 and 1440 px. Scene selection, agent screenshot, chapter seeking, full playback start and dismissal. |
+| Distribution | Partial | Ad hoc app signature and current-user installation verified. Unsigned package. Clean Mac Gatekeeper acceptance remains unverified. |

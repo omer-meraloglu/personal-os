@@ -1,3 +1,6 @@
+# 0.2.0 beta · 2026-12-17
+Added agent and department management, reporting relationships, offline and model-backed runs, cancellation and workspace history. Updated the site with a simpler feature orbit, GitHub release download, new workflow footage and piano soundtrack.
+
 # 0.1.1 · 2026-12-17
 Added an optional eight-step tooltip tutorial with a left sidebar button, spotlight, keyboard controls and replay. Desktop tests cover the walkthrough. Packaged tests store screenshots in the isolated test profile.
 

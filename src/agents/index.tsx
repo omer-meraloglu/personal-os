@@ -1,5 +1,7 @@
 import { importHistory } from "./aivora";
-import { useEffect, useState, useMemo } from "react";
+import { Studio, Runs } from "./Studio";
+import { checkRegistry, runStore, mergeLog, teamFor } from "./runner";
+import { useSyncExternalStore, useEffect, useState, useMemo } from "react";
 import {
   Network,
   Orbit,
@@ -8,6 +10,7 @@ import {
   Radio,
   SlidersHorizontal,
   Columns3,
+  ListChecks,
   Activity,
   Pause,
   Play,
@@ -15,7 +18,7 @@ import {
 } from "lucide-react";
 import Chart from "./Chart";
 import {
-  read,
+  registry,
   active,
   demo,
   sample,
@@ -34,6 +37,7 @@ const views = [
   "Memory",
   "Relay",
   "Studio",
+  "Runs",
   "Board",
   "Activity",
 ];
@@ -44,6 +48,7 @@ const icons = [
   BookOpen,
   Radio,
   SlidersHorizontal,
+  ListChecks,
   Columns3,
   Activity,
 ];
@@ -63,21 +68,50 @@ export default function Agents(props: Props) {
 }
 function Space({ workspace, events, initialView = "", query = "" }: Props) {
   const key = "personal.os.registry.1:" + workspace;
-  const [local, save] = useState(() => {
+  const store = runStore(workspace);
+  const jobState = useSyncExternalStore(store.subscribe, store.snapshot);
+  const busy = jobState.runs[0]?.state === "running";
+  const [target, assign] = useState("");
+  const [loaded] = useState(() => {
     try {
-      return read(localStorage.getItem(key));
+      return {
+        data: registry.parse(
+          JSON.parse(
+            localStorage.getItem(key) || '{"departments":[],"agents":[]}',
+          ),
+        ),
+        locked: false,
+      };
     } catch {
-      return read(null);
+      return {
+        data: { departments: [], agents: [] } as Registry,
+        locked: true,
+      };
     }
   });
+  const [local, save] = useState<Registry>(loaded.data);
   const [error, warn] = useState("");
   function update(r: Registry) {
+    if (loaded.locked) {
+      warn("Invalid registry. Writes paused to preserve your data.");
+      return false;
+    }
+    const parsed = registry.safeParse(r);
+    const message = parsed.success
+      ? checkRegistry(r)
+      : "Enter a name and role.";
+    if (message) {
+      warn(message);
+      return false;
+    }
     try {
       localStorage.setItem(key, JSON.stringify(r));
       save(r);
       warn("");
+      return true;
     } catch {
       warn("Registry storage unavailable");
+      return false;
     }
   }
   const [history, imported] = useState<ReturnType<typeof importHistory>>();
@@ -101,7 +135,19 @@ function Space({ workspace, events, initialView = "", query = "" }: Props) {
   const [playing, play] = useState(false);
   const [speed, rate] = useState(1);
   const live = useMemo(() => sessions(events), [events]);
-  const log = history?.log ?? (simulation ? demo : live.log);
+  const combined = useMemo(
+    () => mergeLog(live.log, jobState.runs),
+    [live, jobState],
+  );
+  const log = history?.log ?? (simulation ? demo : combined);
+  const editable = !simulation && !history;
+  const management = view === "Runs" || view === "Studio";
+  function openRuns(id: string) {
+    assign(id);
+    play(false);
+    seek(null);
+    switchTo("Runs");
+  }
   const agents =
     history?.agents ??
     (simulation ? sample.agents : [...local.agents, ...live.agents]);
@@ -202,10 +248,24 @@ function Space({ workspace, events, initialView = "", query = "" }: Props) {
             : simulation
               ? "Simulation · checkout replay"
               : cursor === null
-                ? "Local · terminal lifecycle"
+                ? "Local · agents & sessions"
                 : "Local · history"}
           　 {agents.filter((a) => active(states.get(a.id))).length} active
         </small>
+        {editable && view !== "Runs" && (
+          <button
+            className="primary"
+            onClick={() =>
+              busy || local.agents.length ? openRuns("") : switchTo("Studio")
+            }
+          >
+            {busy
+              ? "View running task"
+              : local.agents.length
+                ? "Run task"
+                : "Create agents"}
+          </button>
+        )}
         {history ? (
           <button
             className="agDemo"
@@ -262,33 +322,35 @@ function Space({ workspace, events, initialView = "", query = "" }: Props) {
           </>
         )}
       </div>
-      <div className="agSummary">
-        {groups.slice(0, 3).map((g) => (
-          <button
-            key={g}
-            onClick={() => {
-              switchTo("Orbit");
-              expand(g);
-            }}
-          >
-            <span>{g}</span>
-            <small>{agents.filter((a) => a.dept === g).length} nodes</small>
-            {agents
-              .filter((a) => a.dept === g)
-              .slice(0, 2)
-              .map((a) => (
-                <span key={a.id}>
-                  {a.name}　{states.get(a.id)?.kind || "idle"}
-                </span>
-              ))}
-          </button>
-        ))}
-        {!groups.length && (
-          <span>
-            Register a definition in Studio or start a terminal in Build.
-          </span>
-        )}
-      </div>
+      {!management && (
+        <div className="agSummary">
+          {groups.slice(0, 3).map((g) => (
+            <button
+              key={g}
+              onClick={() => {
+                switchTo("Orbit");
+                expand(g);
+              }}
+            >
+              <span>{g}</span>
+              <small>{agents.filter((a) => a.dept === g).length} nodes</small>
+              {agents
+                .filter((a) => a.dept === g)
+                .slice(0, 2)
+                .map((a) => (
+                  <span key={a.id}>
+                    {a.name}　{states.get(a.id)?.kind || "idle"}
+                  </span>
+                ))}
+            </button>
+          ))}
+          {!groups.length && (
+            <span>
+              Register a definition in Studio or start a terminal in Build.
+            </span>
+          )}
+        </div>
+      )}
       <div className="agTabs">
         {views.map((v, i) => {
           const Icon = icons[i];
@@ -305,129 +367,76 @@ function Space({ workspace, events, initialView = "", query = "" }: Props) {
         })}
       </div>
       <div className="agBar">
-        <input
-          type="search"
-          placeholder="Find a node"
-          aria-label="Find a node"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
-        <select
-          aria-label="Department"
-          value={focus}
-          onChange={(e) => expand(e.target.value)}
-        >
-          <option value="">All departments</option>
-          {groups.map((g) => (
-            <option key={g}>{g}</option>
-          ))}
-        </select>
-        <select
-          aria-label="Status"
-          value={only}
-          onChange={(e) => filter(e.target.value)}
-        >
-          <option value="">All states</option>
-          {[
-            "active",
-            "idle",
-            ...new Set([...states.values()].map((e) => e.kind)),
-          ].map((s) => (
-            <option key={s}>{s}</option>
-          ))}
-        </select>
-        <small>
-          {visible.length} of {agents.length} nodes
-        </small>
-        {error && <span role="alert">{error}</span>}
+        {view !== "Runs" && (
+          <>
+            <input
+              type="search"
+              placeholder="Find a node"
+              aria-label="Find a node"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+            <select
+              aria-label="Department"
+              value={focus}
+              onChange={(e) => expand(e.target.value)}
+            >
+              <option value="">All departments</option>
+              {groups.map((g) => (
+                <option key={g}>{g}</option>
+              ))}
+            </select>
+            <select
+              aria-label="Status"
+              value={only}
+              onChange={(e) => filter(e.target.value)}
+            >
+              <option value="">All states</option>
+              {[
+                "active",
+                "idle",
+                ...new Set([...states.values()].map((e) => e.kind)),
+              ].map((s) => (
+                <option key={s}>{s}</option>
+              ))}
+            </select>
+            <small>
+              {visible.length} of {agents.length} nodes
+            </small>
+          </>
+        )}
+        {(error || jobState.error || loaded.locked) && (
+          <span role="alert">
+            {error || jobState.error || "Registry unreadable. Writes paused."}
+          </span>
+        )}
       </div>
       <div className="agMain">
-        {view === "Studio" ? (
-          <div className="agList">
-            {history || simulation ? (
-              <p>Return to local sessions to edit your registry.</p>
-            ) : (
-              <>
-                <h3>Departments</h3>
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    const f = e.currentTarget;
-                    const g = String(new FormData(f).get("dept")).trim();
-                    if (!g || ["Local sessions", ...groups].includes(g)) {
-                      warn("Enter a unique department");
-                      return;
-                    }
-                    update({
-                      ...local,
-                      departments: [...local.departments, g],
-                    });
-                    f.reset();
-                  }}
-                >
-                  <input
-                    required
-                    maxLength={40}
-                    name="dept"
-                    placeholder="Department name"
-                  />
-                  <button>Create department</button>
-                </form>
-                {!!local.departments.length && (
-                  <>
-                    <h3>Agent definitions</h3>
-                    <p>
-                      Definitions are local records. Registration grants no
-                      tools or execution rights.
-                    </p>
-                    <form
-                      onSubmit={(e) => {
-                        e.preventDefault();
-                        const f = e.currentTarget,
-                          d = new FormData(f);
-                        const name = String(d.get("agent")).trim();
-                        if (!name) return;
-                        update({
-                          ...local,
-                          agents: [
-                            ...local.agents,
-                            {
-                              name,
-                              id: crypto.randomUUID(),
-                              role: String(d.get("role")),
-                              dept: String(d.get("group")),
-                              note: "",
-                            },
-                          ],
-                        });
-                        f.reset();
-                      }}
-                    >
-                      <select name="group" aria-label="Assignment">
-                        {local.departments.map((g) => (
-                          <option key={g}>{g}</option>
-                        ))}
-                      </select>
-                      <input
-                        required
-                        maxLength={60}
-                        name="agent"
-                        placeholder="Name"
-                      />
-                      <input
-                        maxLength={200}
-                        name="role"
-                        placeholder="Role"
-                        required
-                      />
-                      <button>Register</button>
-                    </form>
-                  </>
-                )}
-                {visible.map(row)}
-              </>
-            )}
-          </div>
+        {management ? (
+          !editable ? (
+            <div className="agList">
+              <p>Return to local sessions to manage agents and run tasks.</p>
+            </div>
+          ) : view === "Studio" ? (
+            <Studio
+              reg={local}
+              update={update}
+              selected={selected}
+              choose={choose}
+              run={openRuns}
+              busy={busy}
+              visible={visible.map((a) => a.id)}
+            />
+          ) : (
+            <Runs
+              workspace={workspace}
+              reg={local}
+              initial={target}
+              runs={jobState.runs}
+              busy={busy}
+              studio={() => switchTo("Studio")}
+            />
+          )
         ) : activity ? (
           <div className="agList">
             {view === "Relay" && <p>Recorded handoffs</p>}
@@ -540,7 +549,7 @@ function Space({ workspace, events, initialView = "", query = "" }: Props) {
             })}
           </div>
         )}
-        {chosen && (
+        {chosen && !management && (
           <div className="agInfo">
             <button
               style={{ float: "right" }}
@@ -567,7 +576,23 @@ function Space({ workspace, events, initialView = "", query = "" }: Props) {
               {recent.reduce((n, e) => n + (e.tokens || 0), 0) || "Unknown"}　
               Cost　Unknown
             </p>
-            <p>No agent permissions</p>
+            {editable && local.agents.some((a) => a.id === selected) ? (
+              <>
+                <p>
+                  {chosen.manager
+                    ? "Manager · " + teamFor(local, chosen).length + " workers"
+                    : chosen.reportsTo
+                      ? "Reports to " + name(chosen.reportsTo)
+                      : "Independent worker"}
+                </p>
+                <button className="agDemo" onClick={() => openRuns(selected)}>
+                  Assign task
+                </button>
+                <button onClick={() => go("Studio")}>Edit agent</button>
+              </>
+            ) : (
+              <p>No agent permissions</p>
+            )}
             {local.agents.some((a) => a.id === chosen.id) && !simulation && (
               <textarea
                 aria-label="Local notes"
@@ -606,7 +631,7 @@ function Space({ workspace, events, initialView = "", query = "" }: Props) {
           </div>
         )}
       </div>
-      {!!log.length && (
+      {!management && !!log.length && (
         <div className="agReplay">
           <button
             title={playing ? "Pause" : "Play replay"}

@@ -9,6 +9,10 @@ export const registry = z.object({
       dept: z.string(),
       role: z.string().max(200),
       note: z.string().max(5000),
+      manager: z.boolean().optional(),
+      reportsTo: z.string().optional(),
+      instructions: z.string().max(2000).optional(),
+      skill: z.enum(["brief", "actions", "risks", "topics"]).optional(),
     }),
   ),
 });
@@ -94,7 +98,7 @@ export type RecordEvent = {
   agent: string;
   kind: Kind;
   detail: string;
-  origin: "simulation" | "pty" | "import";
+  origin: "simulation" | "pty" | "import" | "team";
   from?: string;
   artifact?: string;
   tokens?: number;

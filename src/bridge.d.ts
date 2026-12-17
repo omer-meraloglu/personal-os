@@ -1,6 +1,16 @@
 type TerminalKind = "zsh" | "bash" | "shell" | "claude" | "codex";
 interface Window {
   os?: {
+    agentBegin(
+      runId: string,
+      provider: "codex" | "ollama",
+      count: number,
+      goal: string,
+      model?: string,
+    ): Promise<boolean>;
+    agentEnd(runId: string): Promise<void>;
+    agentGenerate(runId: string, prompt: string): Promise<string>;
+    agentModels(): Promise<string[]>;
     exportFile(data: string): Promise<void>;
     isRepo(dir: string): Promise<boolean>;
     revoke(): Promise<void>;

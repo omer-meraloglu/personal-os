@@ -286,8 +286,44 @@ async function command(text) {
     await click("Personal");
     await nav("Agents");
     await p.getByRole("button", { name: "Pia", exact: true }).waitFor();
+    await click("Studio");
+    await p.getByTitle("Edit Pia").click();
+    await p.locator("input[name=agent]").fill("Lead");
+    await p.getByLabel("Agent type").selectOption("manager");
+    await click("Save changes");
+    await click("New agent");
+    await p.locator("input[name=agent]").fill("Relay");
+    await p.locator("input[name=role]").fill("Editor");
+    await p.locator("select[name=manager]").selectOption({ label: "Lead" });
+    await click("Register");
+    await p.getByTitle("Run Lead").click();
+    await p
+      .locator("textarea[aria-label=Task]")
+      .fill("Lina must deliver by Friday. Missing proof blocks release.");
+    await click("Run task");
+    const checkResult = async () =>
+      await p
+        .locator(".jobResult")
+        .filter({ hasText: "Friday" })
+        .first()
+        .waitFor();
+    await checkResult();
+    await app.close();
+    await start();
+
+    await nav("Agents");
+    await click("Runs");
+    await checkResult();
+    await click("Studio");
+    await p.evaluate(() => {
+      window.confirm = () => true;
+    });
+    await p.getByTitle("Delete Lead").click();
+    await p.getByTitle("Edit Relay").click();
+    assert.equal(await p.locator("select[name=manager]").inputValue(), "");
+    assert.equal(await p.getByTitle("Edit Lead").count(), 0);
     assert.deepEqual(errors, []);
-    console.log("Restart passed");
+    console.log("Restart and agent CRUD passed");
   } finally {
     if (app) await app.close();
   }

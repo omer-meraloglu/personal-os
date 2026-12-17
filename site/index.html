@@ -45,7 +45,7 @@
             ><a href="#inside">Features</a><a href="#questions">FAQ</a>
           </nav>
           <a class="version" href="#beta"
-            ><span class="light"></span>Beta <span>0.1.1</span
+            ><span class="light"></span>Beta <span>0.2.0</span
             ><i data-icon="arrow-up-right"></i
           ></a>
         </header>
@@ -54,20 +54,26 @@
             <div class="tag"><span></span> A workspace for macOS</div>
             <h1 id="product">Personal <em>OS</em></h1>
             <p>
-              Arrange terminals, follow your AI team, and track project costs in
+              Arrange terminals, delegate tasks to agents, and track costs in
               one local-first workspace on your Mac.
             </p>
             <div class="actions">
+              <a
+                class="download"
+                href="https://github.com/omer-meraloglu/personal-os/releases/download/v0.2.0/Personal-OS-0.2.0-arm64.pkg"
+                download
+                ><i data-icon="download"></i>Download for Mac</a
+              >
               <button class="watch" data-play="0">
                 <i data-icon="play"></i>Watch demo <span>0:55</span>
               </button>
-              <a class="explore" href="#inside"
-                >Explore features <i data-icon="arrow-down"></i
-              ></a>
+            </div>
+            <div class="install-note">
+              Apple Silicon · Unsigned beta · <a href="#beta">Install guide</a>
             </div>
           </div>
           <div class="atlas" role="group" aria-label="Explore product features">
-            <svg id="dial" viewBox="-310 -310 620 620" aria-hidden="true"></svg>
+            <div id="dial" aria-hidden="true"></div>
             <div id="planets"></div>
             <button
               class="core"
@@ -141,19 +147,37 @@
         </div>
         <div class="answers">
           <details id="beta" open>
-            <summary>Can I download Personal OS?</summary>
+            <summary>How do I install the Mac beta?</summary>
             <p>
-              Personal OS is in private beta for Apple Silicon Macs. The current
-              build is for local testing. There’s no public installer yet. You
-              can
-              <button data-play="0">watch the full walkthrough</button> here.
+              <a
+                href="https://github.com/omer-meraloglu/personal-os/releases/download/v0.2.0/Personal-OS-0.2.0-arm64.pkg"
+                download
+                >Download Personal OS 0.2.0</a
+              >
+              for Apple Silicon Macs running macOS 12 or later. Quit any
+              previous version after saving your work. Open the .pkg and follow
+              the installer, then launch Personal OS from your home folder’s
+              Applications directory.
+            </p>
+            <p>
+              This beta has no Apple Developer ID signature or notarization.
+              macOS may block installation. Review
+              <a href="https://support.apple.com/en-us/102445"
+                >Apple’s security guidance</a
+              >
+              and the
+              <a
+                href="https://github.com/omer-meraloglu/personal-os/releases/tag/v0.2.0"
+                >release checksum</a
+              >
+              before deciding whether to install.
             </p>
           </details>
           <details>
             <summary>What works without an AI account?</summary>
             <p>
-              Start a shell, organize project folders, write notes, register
-              agent roles and record usage costs. Claude Code and Codex use
+              Start a shell, organize project folders, write notes, run offline
+              text analysis and record usage costs. Claude Code and Codex use
               their own sign-in and may incur charges. Personal OS asks before
               launching either from its sidebar.
             </p>
@@ -161,18 +185,22 @@
           <details>
             <summary>Is the agent activity in the film live?</summary>
             <p>
-              The terminal runs locally. The 32-agent organization and usage
-              charts use clearly labeled sample records. You can inspect local
-              terminal events and import a sanitized Aivora replay page. Live AI
-              orchestration is still in development.
+              The film shows a real offline task. A manager combines results
+              from three rule-based text tools. The 32-agent Orbit replay and
+              usage charts use sample records. For generative tasks, choose
+              Codex CLI or an installed Ollama model in Agents → Runs. Approve
+              the call limit to let a manager plan, delegate, and combine
+              responses.
             </p>
           </details>
           <details>
             <summary>Where does my work stay?</summary>
             <p>
-              Layouts, notes and manual records stay in local storage on your
-              Mac. They’re stored in plain text, so keep secrets out of them.
-              Shells and provider tools have their own permissions and network
+              Layouts, notes, run results and manual records stay in local
+              storage on your Mac. They’re stored in plain text, so keep secrets
+              out of them. Approved AI tasks send your input, roles,
+              instructions and worker responses to the selected provider. Shells
+              and provider tools have their own permissions and network
               behavior.
             </p>
           </details>

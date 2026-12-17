@@ -42,6 +42,7 @@ import {
   type Route,
 } from "./model";
 import Canvas, { drag } from "./Canvas";
+import { runStore, stopTeams } from "./agents/runner";
 import Agents from "./agents";
 import Usage from "./apps/Usage";
 import Deals from "./apps/Deals";
@@ -183,6 +184,7 @@ function Desktop({ initial }: { initial: State }) {
       });
     if (action === "Archive")
       prompt("Archive workspace and stop its sessions?", undefined, () => {
+        runStore(a.id).cancel();
         const next = s.spaces.find((b) => b !== a && !b.archived);
         change({ archived: true }, a.id);
         a.panels.forEach((b) => {
@@ -368,6 +370,8 @@ function Desktop({ initial }: { initial: State }) {
     ["Open local project", () => folder(true)],
     ["Demo · Pending approvals", () => navigate("Agents", "Approvals")],
     ["Engineering · Agent Map", () => navigate("Agents", "Agent Map")],
+    ["Manage agents", () => navigate("Agents", "Studio")],
+    ["Run agent task", () => navigate("Agents", "Runs")],
     ["Execution timeline", () => navigate("Agents", "Activity")],
     ...themes.map(
       (theme) =>
@@ -382,7 +386,12 @@ function Desktop({ initial }: { initial: State }) {
     ),
     [
       "Stop all sessions",
-      () => prompt("Stop all local sessions?", undefined, () => api?.stopAll()),
+      () =>
+        prompt(
+          "Stop all local sessions?",
+          undefined,
+          () => (stopTeams(), api?.stopAll()),
+        ),
     ],
   ];
   const matches = commands.filter(([name]) =>
@@ -1079,8 +1088,10 @@ function Desktop({ initial }: { initial: State }) {
                     ))}
                     <button
                       onClick={() =>
-                        prompt("Stop all local sessions?", undefined, () =>
-                          api?.stopAll(),
+                        prompt(
+                          "Stop all local sessions?",
+                          undefined,
+                          () => (stopTeams(), api?.stopAll()),
                         )
                       }
                     >

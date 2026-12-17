@@ -1,6 +1,7 @@
 const $ = (s) => document.querySelector(s);
 const all = (s) => document.querySelectorAll(s);
 const icons = {
+  download: "M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5",
   "arrow-up-right": "M5 19 19 5M5 5h14v14",
   "arrow-down": "M12 3v18m-7-7 7 7 7-7",
   "arrow-up": "M12 21V3m-7 7 7-7 7 7",
@@ -20,35 +21,35 @@ const views = [
   [
     "Workspace",
     "tile",
-    8.6,
+    7.8,
     "Drag notes and terminals across a shared canvas, or tile them in one click. Each workspace remembers its layout when you return.",
     "A note and a shell tiled over the painted harbor",
   ],
   [
     "Terminal",
     "output",
-    3,
+    3.9,
     "Run zsh or Bash locally. Open a second session with ⌘T, or launch an installed coding CLI after confirming its directory.",
     "A local shell printing Hello, Personal OS",
   ],
   [
     "Agents",
-    "orbit",
-    18.85,
-    "Explore six departments in the 32-agent demo. Select a node to inspect its assignment, status and recorded activity.",
-    "The simulated team arranged around the center of Orbit",
+    "team",
+    12.4,
+    "Create a manager, assign workers and give the team a task. Follow each handoff in Relay and read the combined result in Runs.",
+    "A manager and three workers in Agent Studio",
   ],
   [
     "Replay",
     "failure",
-    27.2,
+    38.5,
     "Step through a recorded run and jump directly to a failed check, approval request or completion. This example uses the demo timeline.",
     "A simulated accessibility check selected in the activity timeline",
   ],
   [
     "Usage",
     "usage",
-    37.8,
+    43.1,
     "Compare costs by provider, model, project or agent. These charts show sample data. You can also enter and export your own records.",
     "Usage charts and tables populated with sample data",
   ],
@@ -82,7 +83,7 @@ views.forEach(([name], i) => {
   planet.innerHTML =
     '<i data-icon="' + name + '"></i><span>' + name + "</span>";
   const a = ((-90 + i * 72) * Math.PI) / 180,
-    r = [30, 32, 29, 29, 32][i];
+    r = 32;
   planet.style.left = 50 + Math.cos(a) * r + "%";
   planet.style.top = 50 + Math.sin(a) * r + "%";
   planet.onclick = () => {
@@ -94,93 +95,6 @@ views.forEach(([name], i) => {
 });
 all("[data-icon]").forEach((n) => (n.innerHTML = icon(n.dataset.icon)));
 setView(0);
-// Instrument dial. All decoration lives below the keyboard-accessible controls.
-const range = (n, f) => Array.from({ length: n }, (_, i) => f(i)).join("");
-const dot = (x, y, r, fill = "#ffe6b9") =>
-  '<circle cx="' +
-  x +
-  '" cy="' +
-  y +
-  '" r="' +
-  r +
-  '" fill="' +
-  fill +
-  '" stroke="none"/>';
-const stars = range(84, (i) =>
-  dot(
-    Math.sin(i * 77.3) * (45 + i * 2.5),
-    Math.cos(i * 77.3) * (45 + i * 2.5),
-    i % 7 === 0 ? 1.65 : 0.75,
-  ),
-);
-const sparkle =
-  '<path d="M0 -9Q1 -1 8 0Q1 1 0 9Q-1 1 -8 0Q-1 -1 0 -9" fill="#ffedc6" stroke="none"/>';
-$("#dial").innerHTML =
-  '<g fill="none" stroke="#ffe4b5" stroke-width=".8">' +
-  '<g opacity=".55">' +
-  [66, 86, 119, 175, 219, 258, 268]
-    .map(
-      (r, i) =>
-        '<circle r="' +
-        r +
-        '" stroke-dasharray="' +
-        (i === 1 || i === 4 ? "1 5" : "none") +
-        '"/>',
-    )
-    .join("") +
-  "</g>" +
-  '<g class="spin">' +
-  range(
-    180,
-    (i) =>
-      '<path opacity="' +
-      (i % 5 === 0 ? 0.85 : 0.45) +
-      '" transform="rotate(' +
-      i * 2 +
-      ')" d="M0 -258v' +
-      (i % 15 === 0 ? 17 : i % 5 === 0 ? 10 : 4) +
-      '"/>',
-  ) +
-  range(
-    12,
-    (i) =>
-      '<g transform="rotate(' +
-      i * 30 +
-      ') translate(0 -268)">' +
-      (i % 3 === 0 ? sparkle : dot(0, 0, 2.4)) +
-      "</g>",
-  ) +
-  "</g>" +
-  '<g opacity=".38">' +
-  range(
-    5,
-    (i) =>
-      '<ellipse rx="232" ry="87" transform="rotate(' + (i * 36 + 18) + ')"/>',
-  ) +
-  "</g>" +
-  '<g class="drift">' +
-  range(
-    3,
-    (i) =>
-      '<g transform="rotate(' +
-      (i * 120 + 11) +
-      ') translate(0 -119)">' +
-      sparkle +
-      "</g>",
-  ) +
-  stars +
-  "</g>" +
-  '<g opacity=".8">' +
-  range(
-    5,
-    (i) =>
-      '<g transform="rotate(' +
-      i * 72 +
-      ')"><path stroke-dasharray="2 5" d="M0 -64V-152"/>' +
-      dot(0, -119, 2.5) +
-      "</g>",
-  ) +
-  "</g></g>";
 let second = false;
 all("[data-scene]").forEach(
   (btn) =>
@@ -197,7 +111,7 @@ all("[data-scene]").forEach(
         : "Claude Lorrain, 1648";
     }),
 );
-$(".version").onclick = () => {
+$(".install-note a").onclick = $(".version").onclick = () => {
   $("#beta").open = true;
 };
 const media = $("#media"),
