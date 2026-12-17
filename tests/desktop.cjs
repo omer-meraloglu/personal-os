@@ -38,7 +38,9 @@ async function snap(name) {
   await wait(370);
   await p.screenshot({
     path: path.join(
-      installed ? profile : "docs/testing/screens",
+      installed || process.argv.includes("--bundle")
+        ? profile
+        : "docs/testing/screens",
       name + ".png",
     ),
     scale: "css",
@@ -57,6 +59,56 @@ async function command(text) {
 (async () => {
   try {
     await start();
+    const tour = p.locator("dialog.tour");
+    assert.equal(await tour.count(), 0);
+    await nav("Tutorial");
+    await tour.getByText("1 of 8").waitFor();
+    await p.keyboard.press("Enter");
+    await tour.getByText("2 of 8").waitFor();
+    await click("Back");
+    await tour.getByText("1 of 8").waitFor();
+    await p.keyboard.press("Meta+t");
+    assert.equal(await p.locator(".window").count(), 2);
+    await p.keyboard.press("Escape");
+    await tour.waitFor({ state: "detached" });
+    await nav("Tutorial");
+    for (let i = 1; i <= 8; i++) {
+      await tour.getByText(i + " of 8").waitFor();
+      await wait(220);
+      const card = await p.locator(".tour-card").boundingBox();
+      const ring = await p.locator(".tour-focus").boundingBox();
+      const [width, height] = await p.evaluate(() => [innerWidth, innerHeight]);
+      assert.ok(
+        card.x >= 0 &&
+          card.y >= 0 &&
+          card.x + card.width <= width &&
+          card.y + card.height <= height,
+      );
+      assert.ok(card.x > ring.x + ring.width || card.y + card.height < ring.y);
+      if ([1, 2, 8].includes(i))
+        await p.screenshot({
+          path: path.join(profile, "tutorial-" + i + ".png"),
+          scale: "css",
+        });
+      await click(i === 8 ? "Finish" : "Next");
+    }
+    await tour.waitFor({ state: "detached" });
+    assert.equal(await p.locator(".window i.running").count(), 0);
+    await nav("Settings");
+    await p.locator(".brand").click();
+    await nav("Tutorial");
+    await tour.getByText("1 of 8").waitFor();
+    await p.keyboard.press("ArrowRight");
+    await tour.getByText("2 of 8").waitFor();
+    await click("Skip tour");
+    await tour.waitFor({ state: "detached" });
+    assert.equal(
+      await p.locator(".rail [title=Settings]").getAttribute("aria-pressed"),
+      "true",
+    );
+    await p.locator(".brand").click();
+    await nav("Build");
+    console.log("Tutorial passed");
     await snap("workspace");
     await click("Start session");
     await p.locator(".window i.running").waitFor();

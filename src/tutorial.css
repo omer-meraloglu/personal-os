@@ -1,0 +1,90 @@
+dialog.tour {
+  margin: 0;
+  border: 0;
+  padding: 0;
+  width: 100vw;
+  height: 100vh;
+  max-width: none;
+  max-height: none;
+  background: transparent;
+  color: var(--text);
+  overflow: hidden;
+  -webkit-app-region: no-drag;
+}
+.tour::backdrop {
+  background: transparent;
+}
+.tour-focus,
+.tour-card {
+  position: absolute;
+}
+.tour-focus {
+  border-radius: 10px;
+  border: 2px solid var(--accent);
+  box-shadow: 0 0 0 100vmax rgb(6 5 10 / 0.55);
+  pointer-events: none;
+  transition:
+    top 0.18s ease-out,
+    left 0.18s ease-out,
+    width 0.18s ease-out,
+    height 0.18s ease-out;
+}
+.tour-card.glass {
+  width: 326px;
+  padding: 11px 16px 14px;
+  background: var(--heavy);
+  box-shadow:
+    var(--shadow),
+    0 16px 40px #0003;
+}
+.tour-card::before {
+  content: "";
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  background: rgb(var(--rgb));
+  border-left: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+.tour-card[data-side="right"]::before {
+  left: -7px;
+  top: var(--pointer);
+  transform: translateY(-50%) rotate(45deg);
+}
+.tour-card[data-side="above"]::before {
+  bottom: -7px;
+  left: var(--pointer);
+  transform: translateX(-50%) rotate(-45deg);
+}
+.tour-card > .row:first-child {
+  font-weight: 500;
+  color: var(--muted);
+}
+.tour-card h2 {
+  font-size: 16px;
+  letter-spacing: -0.3px;
+  margin: 8px 0 4px;
+}
+.tour-card p {
+  font-size: 13px;
+  line-height: 1.5;
+  margin: 0 0 16px;
+  color: var(--muted);
+}
+.tour-card footer {
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.tour-card button {
+  min-height: 28px;
+  padding: 4px 6px;
+}
+.tour-card button.tour-next {
+  background: var(--text);
+  color: rgb(var(--rgb));
+  padding-inline: 12px;
+  font-weight: 600;
+}
+.tour-next:hover {
+  opacity: 0.88;
+}

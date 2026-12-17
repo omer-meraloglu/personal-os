@@ -40,3 +40,6 @@ Workspace menu, archiving, duplication, reordering, group drag, one layout snaps
 
 ## Local installer verification
 Verified on the development Mac using npm run installer, the macOS installer command with CurrentUserHomeDirectory, codesign verification and node tests/desktop.cjs --installed. The Desktop symlink resolved to the installed app and macOS open accepted it. Distribution signing, notarization and testing in another account remain outstanding.
+
+## 0.1.1 tutorial
+Verified in the installed app with an isolated profile. No auto-start, eight anchored steps in the viewport, Enter, Back, arrow navigation, Escape, Skip, Finish, restart from the compact sidebar, preservation of Settings and no PTY launch. See [first step](screens/tutorial.png).

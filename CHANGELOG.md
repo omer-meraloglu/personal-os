@@ -1,3 +1,6 @@
+# 0.1.1 · 2026-12-17
+Added an optional eight-step tooltip tutorial with a left sidebar button, spotlight, keyboard controls and replay. Desktop tests cover the walkthrough. Packaged tests store screenshots in the isolated test profile.
+
 # 0.1.0 · 2026-12-17
 Independent desktop baseline with a native macOS bundle, interactive local terminals, workspace layouts, two paintings, command palette, agent registry and replay, historical page import, manual analytics and local deal tracking. Corrected terminal transparency, focus mode, replay overlap and narrow launch fit after native visual review.
 

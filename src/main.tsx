@@ -2,6 +2,7 @@ import { useEffect, useState, type CSSProperties } from "react";
 import { createRoot } from "react-dom/client";
 import {
   Command,
+  GraduationCap,
   Plus,
   ChevronRight,
   ChevronDown,
@@ -45,6 +46,7 @@ import Agents from "./agents";
 import Usage from "./apps/Usage";
 import Deals from "./apps/Deals";
 import "./style.css";
+import Tutorial from "./Tutorial";
 const modules = routes.map((name, i) => ({
   name,
   icon: [
@@ -74,6 +76,7 @@ type Info = Awaited<ReturnType<NonNullable<Window["os"]>["info"]>>;
 const fresh = new Set<string>();
 const api = window.os;
 function Desktop({ initial }: { initial: State }) {
+  const [tour, setTour] = useState(false);
   const [s, set] = useState(initial),
     [error, fail] = useState(""),
     [info, describe] = useState<Info>(),
@@ -432,6 +435,7 @@ function Desktop({ initial }: { initial: State }) {
   }, [s]);
   useEffect(() => {
     function key(e: KeyboardEvent) {
+      if (tour) return;
       if (e.key === "Escape") {
         input(undefined);
         ask(undefined);
@@ -542,6 +546,7 @@ function Desktop({ initial }: { initial: State }) {
           <button
             key={m.name}
             title={m.name}
+            data-tour={m.name}
             aria-pressed={s.route === m.name}
             onClick={() => navigate(m.name)}
           >
@@ -587,6 +592,7 @@ function Desktop({ initial }: { initial: State }) {
         <span className="spacer" />
         <button
           title="Usage"
+          data-tour="Usage"
           aria-pressed={s.route === "Usage"}
           onClick={() => navigate("Usage")}
         >
@@ -612,6 +618,16 @@ function Desktop({ initial }: { initial: State }) {
             </button>
           ))}
         <button
+          title="Tutorial"
+          aria-label="Tutorial"
+          aria-haspopup="dialog"
+          onClick={() => setTour(true)}
+        >
+          <GraduationCap />
+          {!s.compact && "Tutorial"}
+        </button>
+        <button
+          data-tour="Settings"
           title="Settings"
           aria-pressed={s.route === "Settings"}
           onClick={() => navigate("Settings")}
@@ -677,7 +693,11 @@ function Desktop({ initial }: { initial: State }) {
           <div className="row">
             <h5>Workspaces</h5>
             <span className="spacer" />
-            <button title="New workspace" onClick={() => act("new")}>
+            <button
+              data-tour="workspace"
+              title="New workspace"
+              onClick={() => act("new")}
+            >
               <Plus />
             </button>
           </div>
@@ -863,7 +883,7 @@ function Desktop({ initial }: { initial: State }) {
             />
           ))}
         {canvas ? (
-          <button className="glass command" onClick={open}>
+          <button data-tour="commands" className="glass command" onClick={open}>
             <Command />
             <span>Search commands or find an agent</span>
             <kbd>⌘ K</kbd>
@@ -1097,12 +1117,18 @@ function Desktop({ initial }: { initial: State }) {
                 )}
               </section>
             )}
-            <button className="invoke glass" title="Commands" onClick={open}>
+            <button
+              data-tour="commands"
+              className="invoke glass"
+              title="Commands"
+              onClick={open}
+            >
               <Command />
             </button>
           </div>
         )}
       </div>
+      {tour && <Tutorial onDismiss={() => setTour(false)} />}
       {(dialog || palette !== undefined) && (
         <div
           className="shade"

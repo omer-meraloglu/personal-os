@@ -1,4 +1,4 @@
-# 0.1.0 · 17 December 2026
+# 0.1.1 · 17 December 2026
 Local macOS alpha. Phase 0 discovery, Phase 1 spatial foundation, working Phase 2 shell core, initial Phase 3 views, selected historical import and local ledger functions. Electron 41, React and strict TypeScript with local file and browser stores. No Aivora runtime dependency.
 
 Implemented spatial workspace management, notes, native PTY lifecycle, shortcuts, theme settings, registry, event snapshots, graph and Orbit, replay, manual usage and Brand Deals. Limited controls and known gaps are in KNOWN_ISSUES.md. Simulated 32-agent workflow and usage are separate. No autonomous provider, paid execution, remote management or real billing. The strategic reset attachment ended mid-list. See PROJECT_CONTEXT.md.
@@ -9,3 +9,5 @@ Next implement a transactionally persisted read-only event adapter after definin
 
 ## Installation update
 The current-user package installed successfully into ~/Applications on this Mac. The Desktop shortcut targets that copy. The installer and application are local artifacts outside Git. See docs/checkpoints/002.md for verification and signing limits.
+
+The beta includes an on-demand sidebar Tutorial. Its steps are transient, preserve the active route and require no persistence migration. See docs/checkpoints/003.md.

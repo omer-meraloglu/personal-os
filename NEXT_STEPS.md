@@ -5,3 +5,5 @@
 4. Measure sustained streams and large layouts. Split main.tsx by navigation, workspace actions and preferences and profile bundle loading. Revisit packaging, code signing and security review before any distribution.
 
 Before sharing installers, test upgrades and removal in clean user accounts, obtain Developer ID signing identities and notarize. Preserve the current-user install domain and fixed target path.
+
+For beta feedback, check tutorial clarity on a narrow window and with VoiceOver before considering changes to onboarding.

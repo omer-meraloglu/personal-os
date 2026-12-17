@@ -1,4 +1,4 @@
-# Personal OS · 0.1.0
+# Personal OS · 0.1.1
 
 A local macOS desktop for parallel terminal work, notes, project organization and inspecting observable activity. The name is provisional. This is a development build.
 
@@ -27,6 +27,8 @@ Use `npm run installer` to rebuild the bundle and create `build/Install Personal
 Use `npm run package` to rebuild the ad hoc signed macOS bundle. Building requires a macOS SDK with Swift and an internet connection for initial dependency installation. The app itself needs no server or API key. Build artifacts are ignored by Git. Rebuilds retain previous copies inside build/stage-*.
 
 ## First use
+
+Click **Tutorial** above Settings on the left to start the eight-step tour. In compact mode, look for the graduation cap. Use Next and Back or the arrow keys. Escape and Skip tour dismiss it. It only opens on request and always restarts at step one.
 
 Open a project to authorize its starting directory or start with Home. Start session launches your login shell. Existing cards start disconnected after relaunch. Click Shell to create another. Terminal focuses a single session. Build returns to the spatial layout. Drag empty canvas to pan, use the zoom slider or pinch, and right-click a workspace for organization options. Saved layouts are available from the command palette. Restore hides newer panels without killing them.
 
