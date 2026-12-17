@@ -1,0 +1,2 @@
+# A personal work environment
+One person should be able to organize projects, processes, knowledge and business work on their own Mac. Everyday terminal and spatial work must stay useful offline. Agent operations should explain assignments, evidence, costs and decisions that a runtime actually reported. Each external action requires appropriate authority. Success means useful daily work with transparent provenance and recoverable state.

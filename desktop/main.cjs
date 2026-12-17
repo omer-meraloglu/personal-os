@@ -1,0 +1,197 @@
+const {
+  app,
+  BrowserWindow,
+  dialog,
+  ipcMain,
+  session,
+  Menu,
+} = require("electron");
+const os = require("node:os");
+const fs = require("node:fs");
+const path = require("node:path");
+const { pathToFileURL } = require("node:url");
+const { sessions, store, providers } = require("./runtime.cjs");
+app.setName("Personal OS");
+const profile =
+  process.env.PERSONAL_OS_TEST_DIR ||
+  path.join(app.getPath("appData"), "Personal OS");
+app.setPath("userData", profile);
+const entry = path.join(__dirname, "../dist/index.html");
+let win;
+if (!app.requestSingleInstanceLock()) app.quit();
+else {
+  app.on("second-instance", () => win?.show());
+  app.whenReady().then(() => {
+    const storage = store(profile);
+    const pty = sessions(
+      storage,
+      (event) => {
+        if (win && !win.isDestroyed()) win.webContents.send("terminal", event);
+      },
+      Boolean(process.env.PERSONAL_OS_TEST_DIR),
+    );
+    session.defaultSession.setPermissionRequestHandler((_wc, _perm, callback) =>
+      callback(false),
+    );
+    session.defaultSession.setPermissionCheckHandler(() => false);
+    session.defaultSession.on("will-download", (e) => e.preventDefault());
+    session.defaultSession.webRequest.onBeforeRequest((details, respond) =>
+      respond({
+        cancel: !["file:", "blob:", "data:", "devtools:"].includes(
+          new URL(details.url).protocol,
+        ),
+      }),
+    );
+    session.defaultSession.webRequest.onHeadersReceived((details, respond) =>
+      respond({
+        responseHeaders: {
+          ...details.responseHeaders,
+          "Content-Security-Policy": [
+            "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' blob: data:; base-uri 'none'; frame-src 'none'; form-action 'none'",
+          ],
+        },
+      }),
+    );
+    Menu.setApplicationMenu(
+      Menu.buildFromTemplate([
+        { role: "appMenu" },
+        { role: "editMenu" },
+        { role: "windowMenu" },
+      ]),
+    );
+    win = new BrowserWindow({
+      width: 1440,
+      height: 900,
+      minWidth: 950,
+      minHeight: 620,
+      titleBarStyle: "hiddenInset",
+      trafficLightPosition: { x: 14, y: 14 },
+      vibrancy: "under-window",
+      webPreferences: {
+        preload: path.join(__dirname, "preload.cjs"),
+        contextIsolation: true,
+        nodeIntegration: false,
+        sandbox: true,
+        webviewTag: false,
+      },
+    });
+    win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+    win.webContents.on("will-navigate", (e) => e.preventDefault());
+    win.webContents.on("render-process-gone", () => pty.stopAll());
+    const handlers = {
+      isRepo: (dir) => fs.existsSync(path.join(storage.directory(dir), ".git")),
+      load: storage.load,
+      revoke: storage.revoke,
+      save: storage.save,
+      info: () => ({
+        name: "This Mac",
+        arch: os.arch(),
+        platform: os.platform(),
+        memory: os.totalmem(),
+        cpus: os.cpus().length,
+        tools: storage.tools(),
+        home: os.homedir(),
+      }),
+      async exportFile(data) {
+        if (typeof data !== "string" || data.length > 16 * 1024 * 1024)
+          throw new Error("Invalid export");
+        const isJson = ["[", "{"].includes(data.trimStart()[0]);
+        const ext = isJson ? "json" : "csv";
+        if (isJson) JSON.parse(data);
+        const { filePath, canceled } = await dialog.showSaveDialog(win, {
+          title: "Export usage records",
+          defaultPath: "Usage." + ext,
+          filters: [{ name: "Usage data", extensions: [ext] }],
+        });
+        if (canceled || !filePath) return;
+        if (path.extname(filePath).toLowerCase() !== "." + ext)
+          throw new Error("Unexpected extension");
+        await fs.promises.writeFile(filePath, data, {
+          mode: 0o600,
+          flag:
+            fs.constants.O_CREAT |
+            fs.constants.O_WRONLY |
+            fs.constants.O_TRUNC |
+            fs.constants.O_NOFOLLOW,
+        });
+      },
+      async folder() {
+        const { filePaths } = await dialog.showOpenDialog(win, {
+          properties: ["openDirectory"],
+        });
+        return filePaths.length ? storage.grant(filePaths[0]) : null;
+      },
+      async pickTool(kind) {
+        if (!providers.includes(kind)) return null;
+        const { filePaths } = await dialog.showOpenDialog(win, {
+          title: "Choose trusted " + kind + " executable",
+          properties: ["openFile"],
+        });
+        return filePaths.length ? storage.grant(filePaths[0], kind) : null;
+      },
+      async start(id, kind, cwd, cols, rows) {
+        try {
+          if (providers.includes(kind)) {
+            const file = storage.tools()[kind];
+            if (!file)
+              return "CLI unavailable. Choose its executable in Settings.";
+            const { response } = await dialog.showMessageBox(win, {
+              type: "question",
+              message: "Launch " + kind + "?",
+              detail:
+                file +
+                "\nDirectory: " +
+                storage.directory(cwd) +
+                "\nThis CLI may access your account, files and paid services.",
+              buttons: ["Cancel", "Launch"],
+              defaultId: 0,
+              cancelId: 0,
+            });
+            if (response !== 1 || file !== storage.tools()[kind])
+              return "Launch canceled";
+          }
+          pty.start(id, kind, cwd, cols, rows);
+          return null;
+        } catch {
+          return "Unable to start. Check the workspace directory, executable and session limit.";
+        }
+      },
+      input: pty.input,
+      resize: pty.resize,
+      stop: pty.stop,
+      stopAll: pty.stopAll,
+      ack: pty.ack,
+    };
+    for (const [key, fn] of Object.entries(handlers))
+      ipcMain.handle(key, (e, ...args) => {
+        if (
+          e.sender !== win.webContents ||
+          e.senderFrame !== win.webContents.mainFrame ||
+          e.senderFrame.url !== pathToFileURL(entry).href
+        )
+          throw new Error("Denied");
+        return fn(...args);
+      });
+    win.on("closed", () => {
+      pty.stopAll();
+      app.quit();
+    });
+    let shuttingDown = false;
+    app.on("before-quit", (event) => {
+      if (!pty.count) return;
+      event.preventDefault();
+      if (shuttingDown) return;
+      shuttingDown = true;
+      pty.stopAll();
+      // Allow SIGHUP to finish, including the bounded SIGKILL fallback.
+      const deadline = Date.now() + 1700;
+      const timer = setInterval(() => {
+        if (!pty.count || Date.now() > deadline) {
+          clearInterval(timer);
+          app.exit(0);
+        }
+      }, 50);
+    });
+    win.loadFile(entry);
+  });
+}

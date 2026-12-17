@@ -1,0 +1,4 @@
+# Trust boundary
+See [desktop controls](docs/security/TERMINALS.md). Local UI commands navigate or change state. Closing running sessions, archiving and stopping all require confirmation. External provider programs have a separate launch warning. No payment, credential, infrastructure or external communication automation exists. Never place credentials in notes or ledger fields. The app has no provider secret store. Future API credentials require an OS-backed vault.
+
+The local profile is plaintext. Settings → Forget folder and CLI selections clears saved grants and overrides. Default PATH discovery still applies. Existing sessions continue until stopped. A folder grant checks only the launch location. Shell commands inherit user privileges. Do not import unreviewed history. Report issues without credentials, terminal contents or private project data.

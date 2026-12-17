@@ -1,0 +1,248 @@
+.agentsUI {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  height: 100%;
+  overflow: hidden;
+  color: #f9f7fc;
+  background: #100d1a8f;
+  backdrop-filter: blur(4px);
+  font-size: 12px;
+  padding: 9px 16px;
+}
+.agentsUI button,
+.agentsUI select,
+.agentsUI input,
+.agentsUI textarea {
+  font: inherit;
+  color: inherit;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  background: transparent;
+  border: 1px solid transparent;
+  padding: 5px 8px;
+  border-radius: 8px;
+  white-space: nowrap;
+}
+.agentsUI :is(select, input, textarea, form button, .agDemo) {
+  background: #100e17a6;
+  border-color: #fff2;
+  min-width: 0;
+}
+.agentsUI input[type="range"] {
+  accent-color: #e7b488;
+  padding: 0;
+}
+.agentsUI button:hover,
+.agentsUI button[aria-pressed="true"] {
+  background: #ffffff1a;
+  border-color: #fff3;
+}
+.agentsUI button > svg {
+  height: 14px;
+  width: 14px;
+}
+.agentsUI small,
+.agSummary button span:nth-child(n + 3) {
+  color: #e2dce4;
+  font-size: 11px;
+}
+.agBar,
+.agTabs,
+.agReplay,
+.agSummary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow: auto;
+  flex-shrink: 0;
+}
+.agBar strong {
+  font-size: 14px;
+}
+.agBar .agDemo {
+  margin-left: auto;
+}
+.agSummary {
+  padding: 6px 0 10px;
+  margin-bottom: 7px;
+  border-bottom: 1px solid #fff2;
+  gap: 8px;
+}
+.agSummary button {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  justify-items: start;
+  text-align: left;
+  background: #100d19a8;
+  padding: 8px 13px;
+  width: 245px;
+  border-radius: 13px;
+  gap: 3px;
+  overflow: hidden;
+}
+.agSummary button span:nth-child(n + 3) {
+  grid-column: span 2;
+}
+.agTabs {
+  gap: 2px;
+  margin-bottom: 6px;
+}
+.agMain {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  position: relative;
+}
+.agChart {
+  position: relative;
+  min-width: 0;
+  flex: 1;
+  cursor: grab;
+}
+.agNode {
+  cursor: pointer;
+}
+.agNode:is(:hover, :focus) .agSquare {
+  stroke: white;
+  stroke-width: 3;
+}
+.agNode:is(:hover, :focus) text {
+  text-decoration: underline;
+}
+.agTip,
+.agZoom,
+.agInfo,
+.agReplay {
+  background: #16131fdf;
+  border: 1px solid #fff2;
+  border-radius: 15px;
+}
+.agTip {
+  position: fixed;
+  max-width: 250px;
+  z-index: 5;
+  pointer-events: none;
+  padding: 9px;
+}
+.agZoom {
+  position: absolute;
+  right: 8px;
+  bottom: 10px;
+  display: flex;
+  padding: 3px;
+}
+.agInfo,
+.agList {
+  overflow: auto;
+  margin: 12px 0;
+  overflow-wrap: anywhere;
+}
+.agInfo {
+  width: min(300px, 38%);
+  padding: 17px;
+  line-height: 1.5;
+}
+.agInfo button {
+  white-space: normal;
+  text-align: left;
+}
+.agInfo textarea {
+  white-space: pre-wrap;
+  width: 100%;
+  height: 120px;
+}
+.agInfo hr {
+  border: none;
+  border-bottom: 1px solid #fff2;
+}
+.agList {
+  flex: 1;
+  background: #100d18a8;
+  border-radius: 14px;
+  padding: 15px;
+}
+.agList form {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.agList .agRow {
+  display: flex;
+  width: 100%;
+  padding: 10px;
+  gap: 16px;
+  border-bottom: 1px solid #fff1;
+  white-space: normal;
+  text-align: left;
+  justify-content: flex-start;
+}
+.agRow b {
+  margin-left: auto;
+  color: #f8ceab;
+}
+.agEmpty {
+  margin: auto;
+  text-align: center;
+}
+.agEmpty button {
+  background: #19151fb0;
+}
+.agReplay {
+  padding: 5px 8px;
+}
+.agReplay span {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .agPath {
+    animation: agTrace 0.8s ease-out;
+  }
+  @keyframes agTrace {
+    from {
+      stroke-dashoffset: 45;
+    }
+  }
+}
+@media (max-height: 750px) {
+  .agSummary button span:nth-child(n + 3) {
+    display: none;
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .agentsUI {
+    background: #151320;
+  }
+}
+.agPages {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #1c1923;
+  padding: 4px;
+}
+.agPages button:disabled {
+  opacity: 0.48;
+}
+.agTip {
+  position: absolute;
+  top: 0;
+}
+.agChart {
+  overflow: hidden;
+}
+.agChart text {
+  paint-order: stroke;
+  stroke: #1c1329aa;
+  stroke-width: 2;
+  user-select: none;
+}
+.agChart svg {
+  touch-action: none;
+}

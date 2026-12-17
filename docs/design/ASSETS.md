@@ -1,0 +1,4 @@
+# Assets
+* public/harbor.jpg is a 3200 px derivative of Claude Lorrain, The Embarkation of the Queen of Sheba (1648), public domain. [Wikimedia Commons source](https://commons.wikimedia.org/wiki/File:Claude_Lorrain_-_Seaport_with_the_Embarkation_of_the_Queen_of_Sheba_-_WGA05002.jpg)
+* public/empire.jpg is a 3200 px derivative of Thomas Cole, The Consummation of Empire (1836), public domain. [Wikimedia Commons source](https://commons.wikimedia.org/wiki/File:Cole_Thomas_The_Consummation_The_Course_of_the_Empire_1836.jpg)
+* The application icon is original vector geometry in scripts/icon.swift. UI glyphs are Lucide React, distributed under its package license. Font selection uses installed system fonts. Third-party license notices are included in the macOS bundle resources. No source video artwork was bundled.

@@ -1,0 +1,2 @@
+# Product reset · 17 December 2026
+Personal OS replaces the earlier dashboard direction as the primary product. Aivora remains a separate optional runtime. The revised brief ends at "Contextual" in the Orbit list. Earlier compatible delivery and documentation criteria were retained. The source recording is a 21.7 second portrait capture of a monitor and has no redistribution grant. It is intentionally excluded. See docs/REFERENCE_ANALYSIS.md for observations. The working name, icon and code are independent.

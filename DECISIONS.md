@@ -1,0 +1,2 @@
+# Decision index
+[001](docs/architecture/ADR-001.md) selects Electron and local stores. [Integration](docs/integrations/AIVORA.md) limits Aivora to user-selected historical pages. [Visual specification](docs/VISUAL_SPECIFICATION.md) follows the recording's dual sidebar. Require genuine user starts on restored terminals, isolated simulation and local command dispatch. The recording provides visual evidence only.

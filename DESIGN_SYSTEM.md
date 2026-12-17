@@ -1,0 +1,4 @@
+# Desktop materials
+src/style.css owns the text, muted, line, RGB, alpha, panel, terminal, heavy, shadow, blur, radius, speed, accent and control tokens. The wallpaper is layer zero. The canvas reveals it directly. Navigation uses differentiated tints. Floating windows use fine top highlights and greater active depth. Controls use subtle hover washes. Menus and dialogs use the heaviest fill. Agent and ledger styles are scoped to their modules. Electron requests under-window vibrancy. The visible glass over artwork is CSS compositing. It does not require native Liquid Glass.
+
+Classical defaults to the warm port. Midnight deepens the base and Light Glass uses dark foregrounds while preserving dark terminals. Keep selected status meaningful. Use replay-driven animation only, respect reduced motion and transparency. See docs/design/ASSETS.md.

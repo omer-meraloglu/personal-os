@@ -1,0 +1,33 @@
+{
+  "name": "personal-os",
+  "private": true,
+  "version": "0.1.0",
+  "main": "desktop/main.cjs",
+  "scripts": {
+    "build": "tsc && vite build",
+    "start": "npm run build && electron .",
+    "test": "vitest run",
+    "package": "npm run build && node scripts/package.cjs",
+    "test:desktop": "node tests/desktop.cjs",
+    "test:runtime": "node --test tests/runtime.cjs",
+    "lint": "prettier --check src desktop tests scripts/*.cjs"
+  },
+  "dependencies": {
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@xterm/addon-fit": "^0.11.0",
+    "@xterm/addon-search": "^0.16.0",
+    "@xterm/xterm": "^6.0.0",
+    "electron": "^41.7.1",
+    "lucide-react": "^0.540.0",
+    "node-pty": "^1.1.0",
+    "playwright": "1.58",
+    "prettier": "^3.10.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "typescript": "^5.9.3",
+    "vite": "^6.4.6",
+    "vitest": "^3.2.7",
+    "zod": "^4.6.7"
+  }
+}

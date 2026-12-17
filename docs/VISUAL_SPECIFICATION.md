@@ -1,0 +1,2 @@
+# Desktop composition
+Target 1440 × 900. Use 136px primary column, 245px adjustable tree, 12–13px system text, 11px metadata. Continuous Baroque wallpaper with warm sky above, detailed shadows below. Cool smoky translucent layers, hairline white edges, 15px radii on terminals. Isolate analytics more strongly. Keep lower command pill distinct. Preserve painting between windows. Use muted amber for zoom, green only for verified activity. Hide context tree outside Build and Terminal. Ignore social chrome, camera tilt and third-party branding.
