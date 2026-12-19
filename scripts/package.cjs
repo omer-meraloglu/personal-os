@@ -1,3 +1,4 @@
+const brand = require("../desktop/brand.json");
 const fs = require("node:fs"),
   path = require("node:path"),
   { execFileSync: run } = require("node:child_process");
@@ -5,7 +6,7 @@ if (process.platform !== "darwin") throw Error("Build on macOS");
 const root = "build";
 fs.mkdirSync(root, { recursive: true });
 const temp = fs.mkdtempSync(path.resolve(root, "stage-"));
-const contents = path.join(temp, "Personal OS.app/Contents");
+const contents = path.join(temp, brand.product + ".app/Contents");
 const resources = contents + "/Resources",
   app = resources + "/app";
 const src = "node_modules/electron/dist";
@@ -54,7 +55,7 @@ fs.mkdirSync(icon);
 run("swift", [
   "-module-cache-path",
   path.resolve(root, "swift-cache"),
-  "scripts/icon.swift",
+  brand.iconSource,
   icon,
 ]);
 // Encode standard ICNS PNG chunks directly, independent of IconServices.
@@ -83,21 +84,29 @@ const parts = Object.entries(sizes).map(([tag, n]) => {
   );
 });
 fs.writeFileSync(
-  resources + "/electron.icns",
+  path.join(resources, brand.icon),
   chunk("icns", Buffer.concat(parts)),
 );
 for (const [key, value] of Object.entries({
-  CFBundleName: "Personal OS",
-  CFBundleDisplayName: "Personal OS",
-  CFBundleIdentifier: "local.personalos.desktop",
+  CFBundleName: brand.product,
+  CFBundleDisplayName: brand.product,
+  CFBundleIdentifier: brand.identity,
   CFBundleShortVersionString: require("../package.json").version,
   CFBundleVersion: require("../package.json").version,
 })) {
   run("plutil", ["-replace", key, "-string", value, contents + "/Info.plist"]);
 }
+run("swiftc", [
+  "-O",
+  "-module-cache-path",
+  path.resolve(root, "swift-cache"),
+  "scripts/extract.swift",
+  "-o",
+  app + "/dist/extract",
+]);
 run("codesign", ["--force", "--deep", "--sign", "-", bundle]);
 run("codesign", ["--verify", "--deep", "--strict", bundle]);
-const dest = path.resolve(root, "Personal OS.app");
+const dest = path.resolve(root, brand.product + ".app");
 if (fs.existsSync(dest)) fs.renameSync(dest, temp + "/previous.app");
 fs.renameSync(bundle, dest);
 console.log(dest);

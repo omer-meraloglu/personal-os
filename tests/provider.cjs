@@ -5,7 +5,12 @@ const fs = require("node:fs"),
   path = require("node:path"),
   os = require("node:os");
 const { agents } = require("../desktop/provider.cjs");
-const options = { getFile: () => "/trusted/codex", confirm: async () => true };
+const options = {
+  mode: () => "hybrid",
+  agentPrompt: async () => true,
+  getFile: () => "/trusted/codex",
+  confirm: async () => true,
+};
 test("No work without explicit approval. Run IDs, size and quotas enforced.", async () => {
   const id = randomUUID();
   const denied = agents({ ...options, confirm: async () => false });
@@ -121,5 +126,53 @@ test("Unapproved executable changes and oversized output are rejected", async ()
   await assert.rejects(api.agentGenerate(id, "job"), /selection changed/);
   file = "original";
   await assert.rejects(api.agentGenerate(id, "job"), /12,000/);
+  api.agentEnd(id);
+});
+test("Claude and Codex require consent and continued external authority", async () => {
+  for (const provider of ["claude", "codex"]) {
+    let mode = "local",
+      consent = false;
+    const id = randomUUID(),
+      api = agents({
+        ...options,
+        mode: () => mode,
+        agentPrompt: async ({ prompt }) => {
+          assert.match(prompt, /assignment/);
+          mode = "local";
+          return consent;
+        },
+        runCli: () => assert.fail("Unexpected CLI call"),
+      });
+    await assert.rejects(api.agentBegin(id, provider, 2, "task"), /Local/);
+    mode = "hybrid";
+    await api.agentBegin(id, provider, 2, "task");
+    await assert.rejects(api.agentGenerate(id, "assignment"), /declined/);
+    mode = "hybrid";
+    consent = true;
+    await assert.rejects(api.agentGenerate(id, "assignment"), /Local/);
+    api.stopAll();
+  }
+});
+test("Claude fixture runs without project tools and shares exact prompt only after consent", async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "personal-os-agent-test-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const file = path.join(dir, "fixture");
+  fs.writeFileSync(file, '#!/bin/sh\necho "$@"\ncat\n', { mode: 0o700 });
+  let preview;
+  const api = agents({
+    ...options,
+    getFile: (p) => (p === "claude" ? file : null),
+    agentPrompt: async ({ prompt }) => {
+      preview = prompt;
+      return true;
+    },
+  });
+  const id = randomUUID();
+  await api.agentBegin(id, "claude", 1, "task");
+  const output = await api.agentGenerate(id, "work");
+  assert.match(output, /--restricted/);
+  assert.match(output, /--tools  --no-session-persistence/);
+  assert.match(output, /--strict-mcp-config/);
+  assert.ok(output.endsWith(preview));
   api.agentEnd(id);
 });

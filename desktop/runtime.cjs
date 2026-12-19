@@ -93,6 +93,7 @@ function store(dir) {
   return {
     load: () => read("workspace.json"),
     save: (data) => write("workspace.json", data),
+    folders: () => [...grants.dirs],
     tools: () => tools(grants.overrides),
     revoke() {
       const empty = { dirs: [], overrides: {} };
@@ -150,6 +151,9 @@ function sessions(storage, emit, cleanShell = false) {
     get count() {
       return live.size;
     },
+    stopProviders() {
+      for (const [id, proc] of live) if (proc.externalProvider) stop(id);
+    },
     stopAll() {
       for (const id of live.keys()) stop(id);
     },
@@ -192,6 +196,7 @@ function sessions(storage, emit, cleanShell = false) {
         env,
         name: env.TERM,
       });
+      proc.externalProvider = providers.includes(kind);
       live.set(id, proc);
       proc.pending = 0;
       proc.onData((data) => {

@@ -84,7 +84,11 @@ async function command(text) {
           card.x + card.width <= width &&
           card.y + card.height <= height,
       );
-      assert.ok(card.x > ring.x + ring.width || card.y + card.height < ring.y);
+      assert.ok(
+        card.x > ring.x + ring.width ||
+          card.y + card.height < ring.y ||
+          card.y > ring.y + ring.height,
+      );
       if ([1, 2, 8].includes(i))
         await p.screenshot({
           path: path.join(profile, "tutorial-" + i + ".png"),

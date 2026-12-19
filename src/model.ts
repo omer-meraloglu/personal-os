@@ -1,3 +1,4 @@
+import brand from "../desktop/brand.json";
 import { z } from "zod";
 export const themes = ["Classical", "Midnight", "Light Glass"] as const;
 export const routes = [
@@ -9,6 +10,10 @@ export const routes = [
   "Usage",
   "Settings",
   "Brand Deals",
+  "Home",
+  "Library",
+  "Models",
+  "Privacy",
 ] as const;
 export type Route = (typeof routes)[number];
 export const uid = () => crypto.randomUUID();
@@ -131,7 +136,7 @@ export function initial(): State {
     current: w.id,
     spaces: [w],
     profile: "My Mac",
-    route: "Build",
+    route: "Home",
     width: 244,
     collapsed: false,
     compact: false,
@@ -143,7 +148,7 @@ export function initial(): State {
     opacity: 48,
     terminal: 64,
     font: 13,
-    accent: "#edb675",
+    accent: brand.accent,
     motion: false,
     solid: false,
     contrast: false,

@@ -1,3 +1,4 @@
+import { delegate, PlanError, type Delegation } from "./delegate";
 import { z } from "zod";
 import type { Agent, Registry, RecordEvent, Kind } from "./model";
 
@@ -7,15 +8,18 @@ export const skills = {
   risks: "Risks & blockers",
   topics: "Frequent terms",
 };
-export type Engine = "local" | "codex" | "ollama";
+export type Engine = "local" | "codex" | "claude" | "ollama";
 export type Job = {
+  delegation?: Delegation;
+  gate?: () => Promise<void>;
+  direction?: () => string;
   agent: Agent;
   team: Agent[];
   goal: string;
   engine: Engine;
   model?: string;
 };
-type Port = Pick<
+export type Port = Pick<
   NonNullable<Window["os"]>,
   "agentBegin" | "agentEnd" | "agentGenerate"
 >;
@@ -33,11 +37,14 @@ const event = z.object({
     "stopped",
   ]),
   detail: z.string(),
+  child: z.string().optional(),
+  provider: z.string().optional(),
 });
 const run = z.object({
   id: z.string(),
   title: z.string(),
-  engine: z.enum(["local", "codex", "ollama"]),
+  engine: z.enum(["local", "codex", "ollama", "claude"]),
+  dynamic: z.boolean().optional(),
   model: z.string().optional(),
   at: z.number(),
   state: z.enum(["running", "completed", "failed", "stopped"]),
@@ -46,7 +53,7 @@ const run = z.object({
   result: z.string(),
 });
 export type Run = z.infer<typeof run>;
-type Step = Run["events"][number];
+export type Step = Run["events"][number];
 const uuid = () => crypto.randomUUID();
 
 export function teamFor(reg: Registry, agent: Agent) {
@@ -66,7 +73,7 @@ export function checkRegistry(reg: Registry) {
   const unique = (names: string[]) =>
     new Set(names.map((n) => n.trim().toLocaleLowerCase())).size ===
     names.length;
-  if (!unique([...reg.departments, "Local sessions"]))
+  if (!unique([...reg.departments, "Local sessions", "Run specialists"]))
     return "Choose a different department name.";
   if (!unique(reg.agents.map((a) => a.name)))
     return "Each agent needs a unique name.";
@@ -190,9 +197,13 @@ export async function execute(
     !goal.trim() ||
     goal.length > 8000 ||
     team.length > 8 ||
-    (agent.manager && !team.length)
+    (agent.manager && !team.length && !job.delegation)
   )
     throw Error("Invalid assignment");
+  if (job.delegation) {
+    if (!port) throw Error("Desktop unavailable");
+    return delegate(job, id, port, signal, emit, output);
+  }
   const step = (
     a: Agent,
     kind: Step["kind"],
@@ -376,7 +387,7 @@ export function interrupted(
     ],
   };
 }
-type State = { runs: Run[]; error: string };
+type State = { runs: Run[]; error: string; paused?: boolean };
 const stores = new Map<string, ReturnType<typeof createStore>>();
 function createStore(workspace: string) {
   const key = "personal.os.runs.1:" + workspace;
@@ -384,6 +395,16 @@ function createStore(workspace: string) {
     controller: AbortController | undefined,
     locked = false;
   const listeners = new Set<() => void>();
+  let resume: (() => void) | undefined,
+    direction = "";
+  function setPaused(paused: boolean) {
+    state = { ...state, paused };
+    if (!paused) {
+      resume?.();
+      resume = undefined;
+    }
+    listeners.forEach((fn) => fn());
+  }
   function publish(runs: Run[]) {
     if (locked) return;
     let error = "";
@@ -392,7 +413,7 @@ function createStore(workspace: string) {
     } catch {
       error = "Storage full. Results are in memory only.";
     }
-    state = { runs, error };
+    state = { runs, error, paused: state.paused };
     listeners.forEach((fn) => fn());
   }
   try {
@@ -412,15 +433,13 @@ function createStore(workspace: string) {
     locked = true;
     state.error = "Unreadable run history. Writes paused.";
   }
-  function cancel() {
+  function cancel(reason = "Stopped by user.") {
     if (!controller) return;
     controller.abort();
+    setPaused(false);
     const r = state.runs[0];
     if (r.engine !== "local") void window.os?.agentEnd(r.id).catch(() => {});
-    publish([
-      interrupted(r, "stopped", "Stopped by user."),
-      ...state.runs.slice(1),
-    ]);
+    publish([interrupted(r, "stopped", reason), ...state.runs.slice(1)]);
     controller = undefined;
   }
   return {
@@ -431,7 +450,34 @@ function createStore(workspace: string) {
         listeners.delete(fn);
       };
     },
-    cancel,
+    cancel: () => cancel(),
+    pause() {
+      if (controller) setPaused(true);
+    },
+    resume(note: string) {
+      if (!controller || !state.paused) return;
+      if (note.trim()) {
+        direction = note.trim().slice(0, 800);
+        const [r, ...rest] = state.runs;
+        publish([
+          {
+            ...r,
+            events: [
+              ...r.events,
+              {
+                agent: r.events[0]?.agent || r.id,
+                kind: "review",
+                id: uuid(),
+                at: Date.now(),
+                detail: "User direction · " + direction,
+              },
+            ],
+          },
+          ...rest,
+        ]);
+      }
+      setPaused(false);
+    },
     remove: (id: string) => {
       if (!controller) publish(state.runs.filter((r) => r.id !== id));
     },
@@ -439,11 +485,27 @@ function createStore(workspace: string) {
       if (controller || locked) return;
       const token = new AbortController();
       controller = token;
+      const deadline = setTimeout(
+        () => {
+          if (controller === token) cancel("Stopped at the 15 minute limit.");
+        },
+        15 * 60 * 1000,
+      );
+      direction = "";
+      const gate = async () => {
+        if (state.paused)
+          await new Promise<void>((resolve) => {
+            resume = resolve;
+          });
+        token.signal.throwIfAborted();
+      };
+
       const r: Run = {
         id: uuid(),
         at: Date.now(),
         state: "running",
         engine: job.engine,
+        dynamic: !!job.delegation,
         model: job.model,
         title: job.agent.name,
         events: [],
@@ -457,7 +519,7 @@ function createStore(workspace: string) {
       }
       try {
         const result = await execute(
-          job,
+          { ...job, gate, direction: () => direction },
           r.id,
           window.os,
           token.signal,
@@ -477,11 +539,17 @@ function createStore(workspace: string) {
             declined ? "stopped" : "failed",
             declined
               ? "Launch declined."
-              : "Run failed. Check provider availability, model, authentication and limits.",
+              : e instanceof PlanError
+                ? e.message
+                : "Run failed. Check provider availability, model, authentication and limits.",
           ),
         );
       } finally {
-        if (controller === token) controller = undefined;
+        clearTimeout(deadline);
+        if (controller === token) {
+          controller = undefined;
+          setPaused(false);
+        }
       }
     },
   };

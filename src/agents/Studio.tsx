@@ -1,4 +1,5 @@
-import { useState } from "react";
+import type { Provider } from "./delegate";
+import { useEffect, useState } from "react";
 import {
   Pencil,
   Trash2,
@@ -393,6 +394,27 @@ export function Runs({
   const store = runStore(workspace);
   const [who, setWho] = useState(initial);
   const [engine, setEngine] = useState<Engine>("local");
+  const [auto, automatic] = useState(false);
+  const [limit, cap] = useState(2);
+  const [review, verify] = useState(false);
+  const [revise, revision] = useState(false);
+  const [parallel, fork] = useState(false);
+  const [allowed, allow] = useState<Provider[]>([]);
+  const [note, direct] = useState("");
+  const [remote, external] = useState<Record<string, string | null>>({});
+  useEffect(() => {
+    let mounted = true;
+    const host = window.os;
+    if (host)
+      Promise.all([host.info(), host.aiStatus()])
+        .then(([info, status]) => {
+          if (mounted && status.mode !== "local") external(info.tools);
+        })
+        .catch(() => {});
+    return () => {
+      mounted = false;
+    };
+  }, []);
   const [goal, setGoal] = useState("");
   const [models, list] = useState<string[]>([]);
   const [model, setModel] = useState("");
@@ -404,6 +426,11 @@ export function Runs({
     reg.agents.find((a) => a.manager) ||
     reg.agents[0];
   const team = actor ? teamFor(reg, actor) : [];
+  const dynamic = !!actor?.manager && engine !== "local" && auto;
+  const needsModel =
+    engine === "ollama" || (dynamic && allowed.includes("ollama"));
+  const providers: Provider[] = ["ollama", "claude", "codex"];
+  const paused = store.snapshot().paused;
   async function refresh() {
     load(true);
     try {
@@ -454,16 +481,112 @@ export function Runs({
                   value={engine}
                   onChange={(e) => {
                     setEngine(e.target.value as Engine);
+                    allow(
+                      e.target.value === "local"
+                        ? []
+                        : [e.target.value as Provider],
+                    );
+                    automatic(false);
                     if (e.target.value === "ollama") void refresh();
                   }}
                 >
                   <option value="local">Offline tools</option>
                   <option value="ollama">Ollama</option>
-                  <option value="codex">Codex CLI</option>
+                  <option disabled={!remote.codex} value="codex">
+                    Codex CLI
+                  </option>
+                  <option disabled={!remote.claude} value="claude">
+                    Claude Code
+                  </option>
                 </select>
               </label>
             </div>
-            {engine === "ollama" && (
+            {!remote.codex && !remote.claude && (
+              <small>
+                External agents require Hybrid or Cloud mode and installed CLI
+                tools.
+              </small>
+            )}
+            {actor.manager && engine !== "local" && (
+              <fieldset className="delegation" disabled={busy}>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={auto}
+                    onChange={(e) => automatic(e.target.checked)}
+                  />
+                  Manager creates specialists
+                </label>
+                {dynamic && (
+                  <>
+                    <p>
+                      Temporary text sessions for this run. Choose which
+                      providers may receive assignments.
+                    </p>
+                    <div className="row">
+                      {providers.map((p) => (
+                        <label key={p}>
+                          <input
+                            type="checkbox"
+                            disabled={p !== "ollama" && !remote[p]}
+                            checked={allowed.includes(p)}
+                            onChange={(e) => {
+                              if (e.target.checked) {
+                                allow([...allowed, p]);
+                                if (p === "ollama" && !model) void refresh();
+                              } else allow(allowed.filter((v) => v !== p));
+                            }}
+                          />
+                          {p === "ollama"
+                            ? "Ollama"
+                            : p === "codex"
+                              ? "Codex"
+                              : "Claude"}
+                        </label>
+                      ))}
+                    </div>
+                    <label>
+                      Specialist limit
+                      <select
+                        value={limit}
+                        onChange={(e) => cap(Number(e.target.value))}
+                      >
+                        {[1, 2, 3, 4].map((n) => (
+                          <option key={n}>{n}</option>
+                        ))}
+                      </select>
+                    </label>
+                    <label>
+                      <input
+                        type="checkbox"
+                        checked={review}
+                        onChange={(e) => verify(e.target.checked)}
+                      />
+                      Independent review on manager provider
+                    </label>
+                    <label>
+                      <input
+                        type="checkbox"
+                        checked={revise}
+                        onChange={(e) => revision(e.target.checked)}
+                      />
+                      Allow one manager-requested revision
+                    </label>
+                    {!allowed.includes("ollama") && limit > 1 && (
+                      <label>
+                        <input
+                          type="checkbox"
+                          checked={parallel}
+                          onChange={(e) => fork(e.target.checked)}
+                        />
+                        Run two independent calls together
+                      </label>
+                    )}
+                  </>
+                )}
+              </fieldset>
+            )}
+            {needsModel && (
               <div className="row">
                 <select
                   aria-label="Ollama model"
@@ -484,7 +607,7 @@ export function Runs({
                 </button>
               </div>
             )}
-            {actor.manager && (
+            {actor.manager && !dynamic && (
               <p>
                 {team.length
                   ? "Delegates to " + team.map((a) => a.name).join(", ")
@@ -510,16 +633,48 @@ export function Runs({
             <p>
               {engine === "local"
                 ? "Rule-based text extraction on this Mac. AI instructions apply only to model runs."
-                : (engine === "codex"
-                    ? "Codex may use paid credits. "
-                    : "Uses the selected Ollama model. ") +
-                  "The task, team roles, instructions and worker outputs go to the provider after approval. Up to " +
-                  (actor.manager ? team.length + 2 : 1) +
-                  " calls."}
+                : dynamic
+                  ? "Each session requires approval. Your task and relevant reports go to selected providers. CLI calls can incur charges. Up to " +
+                    (2 + limit + Number(review) + 2 * Number(revise)) +
+                    " calls."
+                  : (engine !== "ollama"
+                      ? "External CLI calls may incur charges. "
+                      : "Uses the selected Ollama model. ") +
+                    "The task, team roles, instructions and worker outputs go to the provider after approval. Up to " +
+                    (actor.manager ? team.length + 2 : 1) +
+                    " calls."}
             </p>
             <small>
               Results are saved locally in plain text. Leave secrets out.
             </small>
+            {busy && runs[0]?.dynamic && (
+              <div className="handoff">
+                {paused ? (
+                  <>
+                    <label>
+                      New direction for the next handoff (optional)
+                      <textarea
+                        maxLength={800}
+                        value={note}
+                        onChange={(e) => direct(e.target.value)}
+                      />
+                    </label>
+                    <button
+                      onClick={() => {
+                        store.resume(note);
+                        direct("");
+                      }}
+                    >
+                      Resume queue
+                    </button>
+                  </>
+                ) : (
+                  <button onClick={store.pause}>
+                    Pause after current calls
+                  </button>
+                )}
+              </div>
+            )}
             <div className="row runActions">
               {busy ? (
                 <button className="primary" onClick={store.cancel}>
@@ -531,8 +686,9 @@ export function Runs({
                   className="primary"
                   disabled={
                     !goal.trim() ||
-                    (actor.manager && !team.length) ||
-                    (engine === "ollama" && (!model || loading))
+                    (actor.manager && !dynamic && !team.length) ||
+                    (dynamic && !allowed.length) ||
+                    (needsModel && (!model || loading))
                   }
                   onClick={() => {
                     show("");
@@ -541,7 +697,16 @@ export function Runs({
                       team,
                       goal: goal.trim(),
                       engine,
-                      model: engine === "ollama" ? model : undefined,
+                      model: needsModel ? model : undefined,
+                      delegation: dynamic
+                        ? {
+                            providers: allowed,
+                            limit,
+                            review,
+                            parallel,
+                            revise,
+                          }
+                        : undefined,
                     });
                   }}
                 >
@@ -613,14 +778,36 @@ export function Runs({
               <details key={i}>
                 <summary>{o.name}</summary>
                 <div className="jobResult">{o.text}</div>
+                {!busy && (
+                  <button
+                    onClick={() => {
+                      setGoal(
+                        (
+                          "Revise this report by " +
+                          o.name +
+                          ":\n" +
+                          o.text
+                        ).slice(0, 7500),
+                      );
+                      const input = document.querySelector<HTMLTextAreaElement>(
+                        '.jobs textarea[aria-label="Task"]',
+                      );
+                      input?.focus();
+                    }}
+                  >
+                    Use in new assignment
+                  </button>
+                )}
               </details>
             ))}
             <h3>Activity</h3>
             {current.events.map((e) => (
               <div key={e.id} className="jobEvent">
                 <small>
-                  {reg.agents.find((a) => a.id === e.agent)?.name ||
+                  {e.child ||
+                    reg.agents.find((a) => a.id === e.agent)?.name ||
                     "Removed agent"}
+                  {e.provider && <div>{e.provider}</div>}
                 </small>
                 <span>{e.detail}</span>
               </div>

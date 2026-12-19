@@ -1,0 +1,13 @@
+{
+  "company": "",
+  "product": "Personal OS",
+  "identity": "local.personalos.desktop",
+  "family": "Action-1",
+  "description": "Local-first personal intelligence and workspace",
+  "icon": "electron.icns",
+  "iconSource": "scripts/icon.swift",
+  "display": "Instrument Serif",
+  "font": "-apple-system, BlinkMacSystemFont, sans-serif",
+  "accent": "#edb675",
+  "artwork": ["harbor", "empire"]
+}

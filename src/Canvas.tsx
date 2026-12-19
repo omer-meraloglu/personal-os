@@ -1,4 +1,11 @@
-import { useRef, useState, type PointerEvent as PE } from "react";
+import {
+  useEffect,
+  lazy,
+  Suspense,
+  useRef,
+  useState,
+  type PointerEvent as PE,
+} from "react";
 import {
   Hand,
   MousePointer2,
@@ -16,7 +23,7 @@ import {
   PanelLeft,
   SquareSplitHorizontal,
 } from "lucide-react";
-import Terminal from "./Terminal";
+const Terminal = lazy(() => import("./Terminal"));
 import { snap, type Panel, type Space, type State } from "./model";
 export function drag(e: PE, move: (x: number, y: number) => void) {
   const x = e.clientX,
@@ -53,6 +60,11 @@ export default function Canvas({
   status,
   focus,
 }: Props) {
+  // Defer xterm until the canvas is first shown. Never tear down sessions on route changes.
+  const [visited, visit] = useState(visible);
+  useEffect(() => {
+    if (visible) visit(true);
+  }, [visible]);
   const ref = useRef<HTMLDivElement>(null),
     [hand, setHand] = useState(false);
   const { panels, view: v } = w;
@@ -234,15 +246,19 @@ export default function Canvas({
                 }
               />
             ) : (
-              <Terminal
-                id={p.id}
-                kind={p.kind}
-                cwd={p.cwd}
-                fontSize={s.font}
-                active={visible && shown === p}
-                autoStart={fresh.has(p.id)}
-                onStatus={(a, b) => status(p.id, a, b)}
-              />
+              (visited || visible || fresh.has(p.id)) && (
+                <Suspense fallback={<span>Opening terminal…</span>}>
+                  <Terminal
+                    id={p.id}
+                    kind={p.kind}
+                    cwd={p.cwd}
+                    fontSize={s.font}
+                    active={visible && shown === p}
+                    autoStart={fresh.has(p.id)}
+                    onStatus={(a, b) => status(p.id, a, b)}
+                  />
+                </Suspense>
+              )
             )}
             {!full && (
               <div className="grip" onPointerDown={(e) => move(e, p, true)} />

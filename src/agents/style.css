@@ -393,3 +393,40 @@
     padding: 4px;
   }
 }
+.studioGrid .delegation {
+  margin: 10px 0;
+  padding: 10px 0;
+  border: none;
+  display: grid;
+  gap: 10px;
+}
+.studioGrid .delegation label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+.studioGrid .delegation :is(input, select) {
+  width: auto;
+  cursor: pointer;
+  accent-color: var(--accent);
+}
+.studioGrid .delegation .row {
+  gap: 18px;
+  flex-wrap: wrap;
+}
+.studioGrid .handoff {
+  margin: 12px 0;
+}
+.studioGrid .jobEvent,
+.studioGrid .jobResult {
+  overflow-wrap: anywhere;
+}
+
+.agentsUI .studioGrid textarea {
+  display: block;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  resize: vertical;
+  cursor: text;
+}

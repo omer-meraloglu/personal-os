@@ -1,3 +1,4 @@
+const brand = require("../desktop/brand.json");
 // Build a script-free, current-user macOS installer. Never relocate an existing
 // development build with the same bundle ID into the install destination.
 const fs = require("node:fs");
@@ -7,9 +8,9 @@ const { version } = require("../package.json");
 if (process.platform !== "darwin" || process.arch !== "arm64")
   throw Error("Requires Apple Silicon macOS");
 const build = path.resolve("build");
-const name = "Personal OS.app";
+const name = brand.product + ".app";
 const source = path.join(build, name);
-const target = path.join(build, "Install Personal OS.pkg");
+const target = path.join(build, "Install " + brand.product + ".pkg");
 run("codesign", ["--verify", "--deep", "--strict", source]);
 const temp = fs.mkdtempSync(path.join(build, "installer-"));
 try {
@@ -17,7 +18,7 @@ try {
   const components = path.join(temp, "components.plist");
   fs.mkdirSync(root);
   run("ditto", [source, path.join(root, name)]);
-  const id = "local.personalos.desktop.pkg";
+  const id = brand.identity + ".pkg";
   const part = "PersonalOS.pkg";
   fs.writeFileSync(
     components,
@@ -50,7 +51,7 @@ try {
     xml,
     `<?xml version="1.0" encoding="UTF-8"?>
  <installer-gui-script minSpecVersion="2">
- <title>Personal OS</title>
+ <title>${brand.product}</title>
  <options customize="never" require-scripts="false" hostArchitectures="arm64"/>
  <domains enable_anywhere="false" enable_currentUserHome="true" enable_localSystem="false"/>
  <choices-outline><line choice="desktop"/></choices-outline>

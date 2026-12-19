@@ -1,0 +1,84 @@
+.models {
+  max-width: 760px;
+  margin: 0 auto;
+  color: var(--text);
+  line-height: 1.5;
+  display: grid;
+  gap: 12px;
+  padding: 10px 4px;
+  align-content: start;
+}
+.models fieldset {
+  border: 0;
+  min-width: 0;
+  padding: 0 0 14px;
+  display: grid;
+  gap: 12px;
+  border-bottom: 1px solid var(--line);
+  margin: 0;
+}
+.models .aiFields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.models label {
+  display: grid;
+  gap: 5px;
+  color: var(--muted);
+  font-size: 12px;
+  flex: 1 1 120px;
+}
+.models label:nth-child(2) {
+  flex-grow: 3;
+}
+.models input,
+.models select {
+  min-width: 0;
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  color: var(--text);
+  background: var(--heavy);
+  padding: 8px 10px;
+  user-select: text;
+}
+.models .row,
+.models .aiModel {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  overflow-wrap: anywhere;
+}
+.models .row input {
+  flex: 1 1 160px;
+}
+.models p {
+  color: var(--muted);
+  font-size: 12px;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.models pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 200px;
+  overflow: auto;
+  user-select: text;
+}
+.models summary {
+  cursor: pointer;
+  padding-block: 6px;
+}
+.models .aiModel button:first-child {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.models details p {
+  margin: 6px 0;
+}
+.models .row:empty {
+  display: none;
+}

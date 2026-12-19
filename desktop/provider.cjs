@@ -44,12 +44,29 @@ const cliArgs = [
   "-",
 ];
 
-async function codex(file, prompt, signal) {
+const claudeArgs = [
+  "-p",
+  "--output-format",
+  "text",
+  "--tools",
+  "",
+  "--no-session-persistence",
+  "--strict-mcp-config",
+  "--mcp-config",
+  '{"mcpServers":{}}',
+  "--disable-slash-commands",
+  "--restricted",
+  "--disallowedTools",
+  "mcp__*",
+  "--max-turns",
+  "1",
+];
+async function cli(file, prompt, signal, provider) {
   const cwd = await mkdtemp(path.join(os.tmpdir(), "personal-os-agent-"));
   try {
     signal.throwIfAborted();
     return await new Promise((resolve, reject) => {
-      const child = spawn(file, cliArgs, {
+      const child = spawn(file, provider === "claude" ? claudeArgs : cliArgs, {
         cwd,
         detached: true,
         stdio: ["pipe", "pipe", "ignore"],
@@ -86,13 +103,13 @@ async function codex(file, prompt, signal) {
       });
       child.on("error", () =>
         reject(
-          Error("Unable to launch Codex. Check the executable in Settings."),
+          Error("Unable to launch agent. Check the executable in Settings."),
         ),
       );
       child.on("close", (code) => {
         signal.removeEventListener("abort", stop);
         if (signal.aborted || oversize || code !== 0)
-          reject(Error("Codex failed. Check CLI compatibility and sign-in."));
+          reject(Error("Agent failed. Check CLI compatibility and sign-in."));
         else resolve(output.trim());
       });
       child.stdin.on("error", () => {});
@@ -151,7 +168,9 @@ function agents({
   getFile,
   confirm,
   request = ollama,
-  runCli = codex,
+  runCli = cli,
+  mode = () => "local",
+  agentPrompt = async () => false,
   timeout = 180000,
 }) {
   const runs = new Map();
@@ -185,7 +204,7 @@ function agents({
     );
     check(!runs.has(id) && runs.size < 3, "Too many active agent runs");
     check(
-      ["codex", "ollama"].includes(provider) &&
+      ["codex", "ollama", "claude"].includes(provider) &&
         Number.isInteger(count) &&
         count >= 1 &&
         count <= 10 &&
@@ -202,11 +221,15 @@ function agents({
     runs.set(id, run);
     let approved = false;
     try {
-      if (provider === "codex") {
-        run.file = getFile();
+      if (provider !== "ollama") {
+        check(
+          ["hybrid", "cloud"].includes(mode()),
+          "External agents are disabled in Local mode.",
+        );
+        run.file = getFile(provider);
         check(
           run.file,
-          "Codex unavailable. Choose its executable in Settings.",
+          "Agent unavailable. Choose its executable in Settings.",
         );
       } else {
         check(
@@ -222,7 +245,12 @@ function agents({
         model,
         file: run.file,
       });
-      if (!ok || run.abort.signal.aborted) return false;
+      if (
+        !ok ||
+        run.abort.signal.aborted ||
+        (provider !== "ollama" && !["hybrid", "cloud"].includes(mode()))
+      )
+        return false;
       run.timer = setTimeout(() => agentEnd(id), 15 * 60 * 1000);
       run.timer.unref();
       run.ready = true;
@@ -232,7 +260,7 @@ function agents({
       if (!approved && runs.get(id) === run) agentEnd(id);
     }
   }
-  async function agentGenerate(id, prompt) {
+  async function agentGenerate(id, prompt, format) {
     const run = runs.get(id);
     check(
       run?.ready &&
@@ -240,11 +268,17 @@ function agents({
         run.busy < 3 &&
         validText(prompt, 60000),
     );
-    if (run.provider === "codex")
+    function checkPermission() {
       check(
-        run.file === getFile(),
+        ["hybrid", "cloud"].includes(mode()),
+        "External agents are disabled in Local mode.",
+      );
+      check(
+        run.file === getFile(run.provider),
         "Executable selection changed. Restart the run.",
       );
+    }
+    if (run.provider !== "ollama") checkPermission();
     run.remaining--;
     run.busy++;
     const signal = AbortSignal.any([
@@ -253,14 +287,59 @@ function agents({
     ]);
     try {
       let answer;
-      if (run.provider === "codex")
-        answer = await runCli(run.file, prompt, signal);
-      else {
+      if (run.provider !== "ollama") {
+        if (
+          !(await agentPrompt({
+            provider: run.provider,
+            file: run.file,
+            prompt: policy + "\n\n" + prompt,
+          }))
+        )
+          throw Error("Prompt declined");
+        signal.throwIfAborted();
+        checkPermission();
+        answer = await runCli(run.file, prompt, signal, run.provider);
+      } else {
         const response = await request(
           "chat",
           {
             model: run.model,
             stream: false,
+            ...(format === "specialists"
+              ? {
+                  format: {
+                    type: "object",
+                    required: ["specialists"],
+                    properties: {
+                      specialists: {
+                        type: "array",
+                        minItems: 1,
+                        maxItems: 4,
+                        items: {
+                          type: "object",
+                          required: [
+                            "name",
+                            "role",
+                            "task",
+                            "provider",
+                            "after",
+                          ],
+                          properties: {
+                            name: { type: "string" },
+                            role: { type: "string" },
+                            task: { type: "string" },
+                            provider: {
+                              type: "string",
+                              enum: ["ollama", "codex", "claude"],
+                            },
+                            after: { type: "integer", minimum: 0, maximum: 3 },
+                          },
+                        },
+                      },
+                    },
+                  },
+                }
+              : {}),
             options: { num_predict: 2048 },
             messages: [
               { role: "system", content: policy },

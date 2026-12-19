@@ -88,3 +88,8 @@ dialog.tour {
 .tour-next:hover {
   opacity: 0.88;
 }
+.tour-card[data-side="below"]::before {
+  top: -7px;
+  left: var(--pointer);
+  transform: translateX(-50%) rotate(135deg);
+}

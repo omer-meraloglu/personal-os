@@ -1,7 +1,7 @@
 {
   "name": "personal-os",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.3.0",
   "main": "desktop/main.cjs",
   "scripts": {
     "build": "tsc && vite build",
@@ -9,7 +9,7 @@
     "test": "vitest run",
     "package": "npm run build && node scripts/package.cjs",
     "test:desktop": "node tests/desktop.cjs",
-    "test:runtime": "node --test tests/runtime.cjs tests/provider.cjs",
+    "test:runtime": "node --test tests/runtime.cjs tests/provider.cjs tests/inference.cjs tests/library.cjs research/check.cjs",
     "lint": "prettier --check src desktop tests scripts/*.cjs",
     "installer": "npm run package && node scripts/installer.cjs"
   },

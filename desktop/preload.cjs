@@ -1,6 +1,18 @@
 const { contextBridge, ipcRenderer } = require("electron");
 const os = {};
 for (const key of [
+  "libraryRead",
+  "libraryWrite",
+  "pickDocuments",
+  "aiStatus",
+  "aiGenerate",
+  "aiCancel",
+  "aiList",
+  "aiConfigure",
+  "aiImport",
+  "aiManage",
+  "aiCredential",
+  "aiEmbed",
   "agentBegin",
   "agentEnd",
   "agentGenerate",
@@ -21,6 +33,14 @@ for (const key of [
   "ack",
 ])
   os[key] = (...args) => ipcRenderer.invoke(key, ...args);
+const streams = new Map();
+ipcRenderer.on("aiDelta", (_e, id, delta) => streams.get(id)?.(delta));
+os.onAI = (id, cb) => {
+  streams.set(id, cb);
+  return () => {
+    streams.delete(id);
+  };
+};
 const listeners = new Map();
 ipcRenderer.on("terminal", (_e, event) => listeners.get(event.id)?.(event));
 os.subscribe = (id, listener) => {

@@ -4,12 +4,12 @@ import "./tutorial.css";
 
 const steps = [
   [
-    "Build",
-    "Arrange your workspace",
-    "Drag a window by its title and resize it from the lower corner. Press ⌘0 to bring all windows back into view.",
+    "Home",
+    "Start with Home",
+    "Ask a question with a model from Models, or search your Library offline. Press ⌘J to come back here.",
   ],
   [
-    "workspace",
+    "Build",
     "Start a project",
     "Use ⌘N for a fresh workspace, or choose Open project in Build to work in a folder. Each workspace remembers its layout.",
   ],
@@ -26,7 +26,7 @@ const steps = [
   [
     "Agents",
     "Explore your team",
-    "Register roles in Studio, or choose Explore demo to try Orbit. Select a node to inspect its activity. Demo events are simulated.",
+    "Create a manager and workers in Studio, then assign a task in Runs. External providers require permission. Demo events are separate.",
   ],
   [
     "Usage",
@@ -62,6 +62,7 @@ export default function Tutorial({ onDismiss }: { onDismiss: () => void }) {
     const el =
       document.querySelector<HTMLElement>('[data-tour="' + target + '"]') ??
       document.querySelector<HTMLElement>('[data-tour="Build"]')!;
+    el.scrollIntoView({ block: "nearest" });
     const ring = frame.current!,
       tip = card.current!;
     function position() {
@@ -77,6 +78,7 @@ export default function Tutorial({ onDismiss }: { onDismiss: () => void }) {
             ),
           );
       const center = r.top + r.height / 2;
+      const above = r.top >= tip.offsetHeight + 34;
       const y = right
         ? Math.max(
             16,
@@ -85,7 +87,9 @@ export default function Tutorial({ onDismiss }: { onDismiss: () => void }) {
               center - tip.offsetHeight / 2,
             ),
           )
-        : r.top - tip.offsetHeight - 18;
+        : above
+          ? r.top - tip.offsetHeight - 18
+          : r.bottom + 18;
       Object.assign(ring.style, {
         left: r.left - 3 + "px",
         top: r.top - 3 + "px",
@@ -93,7 +97,7 @@ export default function Tutorial({ onDismiss }: { onDismiss: () => void }) {
         height: r.height + 6 + "px",
       });
       Object.assign(tip.style, { left: x + "px", top: y + "px" });
-      tip.dataset.side = right ? "right" : "above";
+      tip.dataset.side = right ? "right" : above ? "above" : "below";
       tip.style.setProperty(
         "--pointer",
         Math.max(

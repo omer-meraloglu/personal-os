@@ -34,6 +34,7 @@ export default function Terminal({
     fit: () => void;
     find: SearchAddon;
     start: () => void;
+    interrupt: () => void;
     stop: () => void;
   } | null>(null);
   const autostart = useRef(autoStart);
@@ -60,6 +61,7 @@ export default function Terminal({
     term.loadAddon(fitAddon);
     term.loadAddon(find);
     term.open(el);
+    term.textarea?.setAttribute("aria-label", kind + " terminal input");
     term.parser.registerOscHandler(52, () => true);
     term.attachCustomKeyEventHandler((e) => {
       if (e.metaKey && e.key === "f") {
@@ -124,7 +126,19 @@ export default function Terminal({
         void os.resize(key, term.cols, term.rows);
       }
     }
-    api.current = { term, fit, find, start, stop: () => void os.stop(session) };
+    api.current = {
+      term,
+      fit,
+      find,
+      start,
+      interrupt: () => {
+        if (state === "running") {
+          void os.input(session, "\x03");
+          term.focus();
+        }
+      },
+      stop: () => void os.stop(session),
+    };
     queueMicrotask(() => {
       if (disposed) return;
       if (autostart.current) {
@@ -259,6 +273,34 @@ export default function Terminal({
                     : api.current?.find.findNext(e.currentTarget.value);
               }}
             />
+            <button
+              aria-label="Previous match"
+              title="Previous match (Shift+Enter)"
+              onClick={(e) => {
+                const input =
+                  e.currentTarget.parentElement?.querySelector("input");
+                if (input) {
+                  api.current?.find.findPrevious(input.value);
+                  input.focus();
+                }
+              }}
+            >
+              ↑
+            </button>
+            <button
+              aria-label="Next match"
+              title="Next match (Enter)"
+              onClick={(e) => {
+                const input =
+                  e.currentTarget.parentElement?.querySelector("input");
+                if (input) {
+                  api.current?.find.findNext(input.value);
+                  input.focus();
+                }
+              }}
+            >
+              ↓
+            </button>
             <button aria-label="Close search" onClick={() => setSearch(false)}>
               <X size={13} />
             </button>
@@ -266,6 +308,7 @@ export default function Terminal({
         ) : (
           <>
             <span
+              role="status"
               title={message || cwd}
               style={{
                 flex: 1,
@@ -292,9 +335,22 @@ export default function Terminal({
                   <Search size={12} />
                 </button>
                 {running ? (
-                  <button onClick={() => api.current?.stop()}>
-                    <Square size={10} /> Stop
-                  </button>
+                  <>
+                    <button
+                      aria-label="Interrupt foreground process"
+                      aria-keyshortcuts="Control+C"
+                      title="Interrupt foreground process (Ctrl+C)"
+                      onClick={() => api.current?.interrupt()}
+                    >
+                      ⌃C
+                    </button>
+                    <button
+                      title="End terminal session"
+                      onClick={() => api.current?.stop()}
+                    >
+                      <Square size={10} /> Stop
+                    </button>
+                  </>
                 ) : (
                   <button
                     disabled={status === "starting"}

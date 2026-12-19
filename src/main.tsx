@@ -1,4 +1,12 @@
-import { useEffect, useState, type CSSProperties } from "react";
+import brand from "../desktop/brand.json";
+import {
+  useSyncExternalStore,
+  lazy,
+  Suspense,
+  useEffect,
+  useState,
+  type CSSProperties,
+} from "react";
 import { createRoot } from "react-dom/client";
 import {
   Command,
@@ -21,8 +29,10 @@ import {
   ArrowUp,
   StickyNote,
   FolderOpen,
-  Sun,
-  Cloud,
+  House,
+  BookOpen,
+  Cpu,
+  ShieldCheck,
   ArchiveRestore,
   SlidersHorizontal,
   Layers,
@@ -43,11 +53,13 @@ import {
 } from "./model";
 import Canvas, { drag } from "./Canvas";
 import { runStore, stopTeams } from "./agents/runner";
-import Agents from "./agents";
-import Usage from "./apps/Usage";
-import Deals from "./apps/Deals";
+
 import "./style.css";
 import Tutorial from "./Tutorial";
+const Agents = lazy(() => import("./agents")),
+  Usage = lazy(() => import("./apps/Usage")),
+  Deals = lazy(() => import("./apps/Deals")),
+  Home = lazy(() => import("./intelligence/Home"));
 const modules = routes.map((name, i) => ({
   name,
   icon: [
@@ -59,24 +71,19 @@ const modules = routes.map((name, i) => ({
     ChartNoAxesColumn,
     Settings,
     BriefcaseBusiness,
+    House,
+    BookOpen,
+    Cpu,
+    ShieldCheck,
   ][i],
   shortcut: i < 5 ? "⌘" + (i + 1) : "",
-  capability: [
-    "layout",
-    "pty",
-    "local",
-    "events",
-    "device",
-    "ledger",
-    "preferences",
-    "ledger",
-  ][i],
 }));
 type Dialog = { title: string; value?: string; submit: (name: string) => void };
 type Info = Awaited<ReturnType<NonNullable<Window["os"]>["info"]>>;
 const fresh = new Set<string>();
 const api = window.os;
 function Desktop({ initial }: { initial: State }) {
+  const [destination, direct] = useState({ page: "", query: "", key: 0 });
   const [tour, setTour] = useState(false);
   const [s, set] = useState(initial),
     [error, fail] = useState(""),
@@ -92,6 +99,9 @@ function Desktop({ initial }: { initial: State }) {
     fold = s.spaces.filter((a) => a.folded).map((a) => a.id);
   const w = s.spaces.find((a) => a.id === s.current)!,
     p = w.panels.filter((a) => !a.min).at(-1);
+  const team = runStore(w.id);
+  const teamStatus = useSyncExternalStore(team.subscribe, team.snapshot);
+  const activeTeam = teamStatus.runs[0]?.state === "running";
   const canvas = s.route === "Build" || s.route === "Terminal";
   const patch = (d: Partial<State>) => set((old) => ({ ...old, ...d }));
   const change = (d: Partial<Space>, id = w.id) =>
@@ -108,6 +118,12 @@ function Desktop({ initial }: { initial: State }) {
   };
   function navigate(route: Route, view = "Orbit", query = "") {
     patch({ route });
+    if (["Home", "Library", "Privacy", "Models"].includes(route))
+      direct((d) => ({
+        page: view === "Orbit" ? "" : view,
+        query,
+        key: d.key + 1,
+      }));
     if (route === "Agents") select({ view, query, key: Date.now() });
     show("");
   }
@@ -367,6 +383,21 @@ function Desktop({ initial }: { initial: State }) {
           },
         ] as [string, () => void],
     ),
+    ...[
+      "Memory",
+      "Knowledge",
+      "Notes",
+      "Tasks",
+      "Calendar",
+      "Workflows",
+      "Chats",
+    ].map(
+      (kind) =>
+        ["Open " + kind, () => navigate("Library", kind)] as [
+          string,
+          () => void,
+        ],
+    ),
     ["Open local project", () => folder(true)],
     ["Demo · Pending approvals", () => navigate("Agents", "Approvals")],
     ["Engineering · Agent Map", () => navigate("Agents", "Agent Map")],
@@ -401,6 +432,11 @@ function Desktop({ initial }: { initial: State }) {
     matches.push([
       "Find agent · " + palette,
       () => navigate("Agents", "Orbit", palette),
+    ]);
+  if (palette?.trim())
+    matches.push([
+      "Search library · " + palette,
+      () => navigate("Library", "All", palette),
     ]);
   function run(i: number) {
     matches[i]?.[1]();
@@ -476,6 +512,7 @@ function Desktop({ initial }: { initial: State }) {
         n = Number(k);
       if (k === "." && canvas) act("max");
       else if (n >= 1 && n <= 5) navigate(routes[n - 1]);
+      else if (k === "j") navigate("Home");
       else if (k === "k") open();
       else if (k === ",") navigate("Settings");
       else if (k === "n") act("new");
@@ -499,12 +536,15 @@ function Desktop({ initial }: { initial: State }) {
         ? null
         : "./" + w.wall + ".jpg";
   const css = {
+    fontFamily: brand.font,
+    "--display": brand.display,
     "--accent": s.accent,
     "--alpha": s.opacity / 100,
     "--term": s.terminal / 100,
     "--side": s.width + "px",
   } as CSSProperties;
   const running = w.panels.filter((a) => live[a.id] === "running");
+  const listAll = s.spaces.filter((a) => !a.archived);
   const list = s.spaces.filter(
     (a) =>
       !a.archived &&
@@ -549,9 +589,9 @@ function Desktop({ initial }: { initial: State }) {
           onClick={() => patch({ compact: !s.compact })}
         >
           <Layers />
-          {!s.compact && "Personal OS"}
+          {!s.compact && brand.product}
         </button>
-        {modules.slice(0, 5).map((m) => (
+        {[modules[8], modules[9], ...modules.slice(0, 5)].map((m) => (
           <button
             key={m.name}
             title={m.name}
@@ -563,12 +603,18 @@ function Desktop({ initial }: { initial: State }) {
             {!s.compact && (
               <>
                 {m.name}
-                <small>{m.shortcut}</small>
+                {m.name === "Agents" && activeTeam ? (
+                  <small title="Agent task in progress">
+                    {teamStatus.paused ? "Paused" : "Running"}
+                  </small>
+                ) : (
+                  <small>{m.name === "Home" ? "⌘J" : m.shortcut}</small>
+                )}
               </>
             )}
           </button>
         ))}
-        {!s.compact && (
+        {!s.compact && (canvas || running.length > 0) && (
           <div className="devices">
             <h5>Devices</h5>
             <button onClick={() => navigate("Computers")}>
@@ -613,19 +659,17 @@ function Desktop({ initial }: { initial: State }) {
             </>
           )}
         </button>
-        {!s.compact &&
-          ["Claude", "Codex"].map((a, i) => (
-            <button
-              key={a}
-              className="provider"
-              title="Provider quota unavailable"
-              onClick={() => navigate("Usage")}
-            >
-              {i ? <Cloud /> : <Sun />}
-              {a}
-              <small>—</small>
-            </button>
-          ))}
+        {modules.slice(10).map((m) => (
+          <button
+            key={m.name}
+            title={m.name}
+            aria-pressed={s.route === m.name}
+            onClick={() => navigate(m.name)}
+          >
+            <m.icon />
+            {!s.compact && m.name}
+          </button>
+        ))}
         <button
           title="Tutorial"
           aria-label="Tutorial"
@@ -900,242 +944,267 @@ function Desktop({ initial }: { initial: State }) {
           </button>
         ) : (
           <div className="module">
-            {s.route === "Agents" ? (
-              <Agents
-                key={w.id + agent.key}
-                workspace={w.id}
-                events={w.events}
-                initialView={agent.view}
-                query={agent.query}
-              />
-            ) : s.route === "Usage" ? (
-              <Usage key={w.id} workspace={w.id} />
-            ) : s.route === "Brand Deals" ? (
-              <Deals key={w.id} workspace={w.id} />
-            ) : (
-              <section className="sheet glass">
-                <h2>{s.route}</h2>
-                {s.route === "Apps" &&
-                  modules
-                    .filter((m) => !["Apps", "Settings"].includes(m.name))
-                    .map((m) => (
-                      <button
-                        className="appLink"
-                        key={m.name}
-                        onClick={() => navigate(m.name)}
-                      >
-                        <m.icon />
-                        {m.name}
-                        <ChevronRight />
-                      </button>
-                    ))}
-                {s.route === "Computers" && (
-                  <>
-                    <h3>This Mac</h3>
-                    <p>
-                      {info
-                        ? info.arch +
-                          " · " +
-                          info.cpus +
-                          " logical CPUs · " +
-                          Math.round(info.memory / 2 ** 30) +
-                          " GB memory"
-                        : "Desktop connection unavailable"}
-                    </p>
-                    <p>
-                      {running.length} running in {w.name}
-                    </p>
-                    <button onClick={() => act("shell")}>
-                      <SquareTerminal /> Start local shell
-                    </button>
-                    <h3>Remote computers</h3>No devices connected
-                  </>
-                )}
-                {s.route === "Settings" && (
-                  <>
-                    <h3>Appearance</h3>
-                    <div className="row">
-                      {themes.map((theme) => (
+            <Suspense fallback={<span className="glass">Opening…</span>}>
+              {["Home", "Library", "Privacy", "Models"].includes(s.route) ? (
+                <Home
+                  key={w.id}
+                  route={s.route}
+                  destination={destination}
+                  workspace={w}
+                  spaces={listAll}
+                  navigate={navigate}
+                  switchSpace={(id) => {
+                    navigate(s.route);
+                    patch({ current: id });
+                  }}
+                  commands={open}
+                  tools={info?.tools || {}}
+                  running={running.length}
+                  activeTeam={activeTeam}
+                />
+              ) : s.route === "Agents" ? (
+                <Agents
+                  key={w.id + agent.key}
+                  workspace={w.id}
+                  events={w.events}
+                  initialView={agent.view}
+                  query={agent.query}
+                />
+              ) : s.route === "Usage" ? (
+                <Usage key={w.id} workspace={w.id} />
+              ) : s.route === "Brand Deals" ? (
+                <Deals key={w.id} workspace={w.id} />
+              ) : (
+                <section className="sheet glass">
+                  <h2>{s.route}</h2>
+                  {s.route === "Apps" &&
+                    modules
+                      .filter((m) => !["Apps", "Settings"].includes(m.name))
+                      .map((m) => (
                         <button
-                          key={theme}
-                          aria-pressed={s.theme === theme}
-                          onClick={() => patch({ theme })}
+                          className="appLink"
+                          key={m.name}
+                          onClick={() => navigate(m.name)}
                         >
-                          {theme}
+                          <m.icon />
+                          {m.name}
+                          <ChevronRight />
                         </button>
                       ))}
-                    </div>
-                    <h3>Wallpaper · {w.name}</h3>
-                    <div className="row">
-                      {(["harbor", "empire", "solid", "custom"] as const).map(
-                        (wall) =>
-                          (wall !== "custom" || s.image) && (
-                            <button
-                              key={wall}
-                              aria-pressed={wall === w.wall}
-                              onClick={() => change({ wall })}
-                            >
-                              {wall}
-                            </button>
-                          ),
-                      )}
-                      <label className="upload">
-                        Import image
-                        <input
-                          type="file"
-                          accept="image/jpeg,image/png,image/webp"
-                          onChange={async (e) => {
-                            const f = e.target.files?.[0];
-                            if (!f) return;
-                            try {
-                              if (f.size > 25000000) throw Error();
-                              const b = await createImageBitmap(f);
-                              const c = document.createElement("canvas"),
-                                k = Math.min(
-                                  1,
-                                  2600 / Math.max(b.width, b.height),
-                                );
-                              c.width = b.width * k;
-                              c.height = b.height * k;
-                              c.getContext("2d")!.drawImage(
-                                b,
-                                0,
-                                0,
-                                c.width,
-                                c.height,
-                              );
-                              b.close();
-                              const image = c.toDataURL("image/jpeg", 0.83);
-                              if (image.length > 4000000) throw Error();
-                              patch({ image });
-                              change({ wall: "custom" });
-                            } catch {
-                              fail("Choose a smaller JPG, PNG or WebP.");
-                            }
-                          }}
-                        />
-                      </label>
-                    </div>
-                    {(
-                      [
-                        ["position", "Position", 0, 100],
-                        ["brightness", "Brightness", 30, 150],
-                        ["dim", "Dimming", 0, 100],
-                        ["blur", "Blur", 0, 24],
-                        ["opacity", "Glass opacity", 22, 95],
-                        ["terminal", "Terminal opacity", 30, 100],
-                        ["font", "Terminal font size", 10, 24],
-                      ] as const
-                    ).map(([k, label, min, max]) => (
-                      <label key={k}>
-                        {label}
-                        <input
-                          type="range"
-                          min={min}
-                          max={max}
-                          value={s[k]}
-                          onChange={(e) => patch({ [k]: +e.target.value })}
-                        />
-                        <output>{s[k]}</output>
-                      </label>
-                    ))}
-                    <label>
-                      Accent
-                      <input
-                        type="color"
-                        value={s.accent}
-                        onChange={(e) => patch({ accent: e.target.value })}
-                      />
-                    </label>
-                    {(["motion", "solid", "contrast"] as const).map((k, i) => (
-                      <label key={k}>
-                        {
-                          [
-                            "Reduce motion",
-                            "Reduce transparency",
-                            "Increase contrast",
-                          ][i]
-                        }
-                        <input
-                          type="checkbox"
-                          checked={s[k]}
-                          onChange={() => patch({ [k]: !s[k] })}
-                        />
-                      </label>
-                    ))}
-                    <h3>Local tools</h3>
-                    {(["zsh", "bash", "claude", "codex"] as const).map((k) => (
-                      <div className="row" key={k}>
-                        <button onClick={() => act(k)}>Launch {k}</button>
-                        <small className="truncate">
-                          {info?.tools[k] || "Not found"}
-                        </small>
-                        {(k === "claude" || k === "codex") && (
+                  {s.route === "Computers" && (
+                    <>
+                      <h3>This Mac</h3>
+                      <p>
+                        {info
+                          ? info.arch +
+                            " · " +
+                            info.cpus +
+                            " logical CPUs · " +
+                            Math.round(info.memory / 2 ** 30) +
+                            " GB memory"
+                          : "Desktop connection unavailable"}
+                      </p>
+                      <p>
+                        {running.length} running in {w.name}
+                      </p>
+                      <button onClick={() => act("shell")}>
+                        <SquareTerminal /> Start local shell
+                      </button>
+                      <h3>Remote computers</h3>No devices connected
+                    </>
+                  )}
+                  {s.route === "Settings" && (
+                    <>
+                      <h3>Appearance</h3>
+                      <div className="row">
+                        {themes.map((theme) => (
                           <button
-                            onClick={async () => {
+                            key={theme}
+                            aria-pressed={s.theme === theme}
+                            onClick={() => patch({ theme })}
+                          >
+                            {theme}
+                          </button>
+                        ))}
+                      </div>
+                      <h3>Wallpaper · {w.name}</h3>
+                      <div className="row">
+                        {(["harbor", "empire", "solid", "custom"] as const).map(
+                          (wall) =>
+                            (wall !== "custom" || s.image) && (
+                              <button
+                                key={wall}
+                                aria-pressed={wall === w.wall}
+                                onClick={() => change({ wall })}
+                              >
+                                {wall}
+                              </button>
+                            ),
+                        )}
+                        <label className="upload">
+                          Import image
+                          <input
+                            type="file"
+                            accept="image/jpeg,image/png,image/webp"
+                            onChange={async (e) => {
+                              const f = e.target.files?.[0];
+                              if (!f) return;
                               try {
-                                await api?.pickTool(k);
-                                describe(await api?.info());
+                                if (f.size > 25000000) throw Error();
+                                const b = await createImageBitmap(f);
+                                const c = document.createElement("canvas"),
+                                  k = Math.min(
+                                    1,
+                                    2600 / Math.max(b.width, b.height),
+                                  );
+                                c.width = b.width * k;
+                                c.height = b.height * k;
+                                c.getContext("2d")!.drawImage(
+                                  b,
+                                  0,
+                                  0,
+                                  c.width,
+                                  c.height,
+                                );
+                                b.close();
+                                const image = c.toDataURL("image/jpeg", 0.83);
+                                if (image.length > 4000000) throw Error();
+                                patch({ image });
+                                change({ wall: "custom" });
                               } catch {
-                                fail("Choose a trusted executable file.");
+                                fail("Choose a smaller JPG, PNG or WebP.");
                               }
                             }}
-                          >
-                            Choose path
-                          </button>
-                        )}
+                          />
+                        </label>
                       </div>
-                    ))}
-                    <button
-                      onClick={() =>
-                        prompt(
-                          "Stop all local sessions?",
-                          undefined,
-                          () => (stopTeams(), api?.stopAll()),
-                        )
-                      }
-                    >
-                      Stop all sessions
-                    </button>
-                    <button
-                      onClick={() =>
-                        prompt(
-                          "Forget all folder grants and CLI overrides? Existing sessions keep running.",
-                          undefined,
-                          async () => {
-                            try {
-                              await api?.revoke();
-                              describe(await api?.info());
-                              repo(false);
-                            } catch {
-                              fail("Unable to revoke selections.");
-                            }
-                          },
-                        )
-                      }
-                    >
-                      Forget folder and CLI selections
-                    </button>
-                    {s.spaces
-                      .filter((a) => a.archived)
-                      .map((a) => (
-                        <button key={a.id} onClick={() => activate(a)}>
-                          <ArchiveRestore />
-                          Restore {a.name}
-                        </button>
+                      {(
+                        [
+                          ["position", "Position", 0, 100],
+                          ["brightness", "Brightness", 30, 150],
+                          ["dim", "Dimming", 0, 100],
+                          ["blur", "Blur", 0, 24],
+                          ["opacity", "Glass opacity", 22, 95],
+                          ["terminal", "Terminal opacity", 30, 100],
+                          ["font", "Terminal font size", 10, 24],
+                        ] as const
+                      ).map(([k, label, min, max]) => (
+                        <label key={k}>
+                          {label}
+                          <input
+                            type="range"
+                            min={min}
+                            max={max}
+                            value={s[k]}
+                            onChange={(e) => patch({ [k]: +e.target.value })}
+                          />
+                          <output>{s[k]}</output>
+                        </label>
                       ))}
-                  </>
-                )}
-              </section>
-            )}
-            <button
-              data-tour="commands"
-              className="invoke glass"
-              title="Commands"
-              onClick={open}
-            >
-              <Command />
-            </button>
+                      <label>
+                        Accent
+                        <input
+                          type="color"
+                          value={s.accent}
+                          onChange={(e) => patch({ accent: e.target.value })}
+                        />
+                      </label>
+                      {(["motion", "solid", "contrast"] as const).map(
+                        (k, i) => (
+                          <label key={k}>
+                            {
+                              [
+                                "Reduce motion",
+                                "Reduce transparency",
+                                "Increase contrast",
+                              ][i]
+                            }
+                            <input
+                              type="checkbox"
+                              checked={s[k]}
+                              onChange={() => patch({ [k]: !s[k] })}
+                            />
+                          </label>
+                        ),
+                      )}
+                      <h3>Local tools</h3>
+                      {(["zsh", "bash", "claude", "codex"] as const).map(
+                        (k) => (
+                          <div className="row" key={k}>
+                            <button onClick={() => act(k)}>Launch {k}</button>
+                            <small className="truncate">
+                              {info?.tools[k] || "Not found"}
+                            </small>
+                            {(k === "claude" || k === "codex") && (
+                              <button
+                                onClick={async () => {
+                                  try {
+                                    await api?.pickTool(k);
+                                    describe(await api?.info());
+                                  } catch {
+                                    fail("Choose a trusted executable file.");
+                                  }
+                                }}
+                              >
+                                Choose path
+                              </button>
+                            )}
+                          </div>
+                        ),
+                      )}
+                      <button
+                        onClick={() =>
+                          prompt(
+                            "Stop all local sessions?",
+                            undefined,
+                            () => (stopTeams(), api?.stopAll()),
+                          )
+                        }
+                      >
+                        Stop all sessions
+                      </button>
+                      <button
+                        onClick={() =>
+                          prompt(
+                            "Forget all folder grants and CLI overrides? Existing sessions keep running.",
+                            undefined,
+                            async () => {
+                              try {
+                                await api?.revoke();
+                                describe(await api?.info());
+                                repo(false);
+                              } catch {
+                                fail("Unable to revoke selections.");
+                              }
+                            },
+                          )
+                        }
+                      >
+                        Forget folder and CLI selections
+                      </button>
+                      {s.spaces
+                        .filter((a) => a.archived)
+                        .map((a) => (
+                          <button key={a.id} onClick={() => activate(a)}>
+                            <ArchiveRestore />
+                            Restore {a.name}
+                          </button>
+                        ))}
+                    </>
+                  )}
+                </section>
+              )}
+              {!["Home", "Models", "Privacy", "Library"].includes(s.route) && (
+                <button
+                  data-tour="commands"
+                  className="invoke glass"
+                  title="Commands"
+                  onClick={open}
+                >
+                  <Command />
+                </button>
+              )}
+            </Suspense>
           </div>
         )}
       </div>
@@ -1240,6 +1309,7 @@ function Desktop({ initial }: { initial: State }) {
 const root = createRoot(document.getElementById("root")!);
 async function boot() {
   try {
+    document.title = brand.product;
     root.render(
       <Desktop
         initial={read(api ? await api.load() : localStorage.getItem("desktop"))}

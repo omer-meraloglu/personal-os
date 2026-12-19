@@ -148,15 +148,29 @@ function Space({ workspace, events, initialView = "", query = "" }: Props) {
     seek(null);
     switchTo("Runs");
   }
-  const agents =
+  const children =
+    jobState.runs[0]?.events
+      .filter((e) => e.child && e.kind === "assigned")
+      .map((e) => ({
+        id: e.agent,
+        name: e.child!,
+        dept: "Run specialists",
+        note: "",
+        role: e.provider || "Specialist",
+        reportsTo: e.from,
+      })) || [];
+  const agents: Registry["agents"] =
     history?.agents ??
-    (simulation ? sample.agents : [...local.agents, ...live.agents]);
+    (simulation
+      ? sample.agents
+      : [...local.agents, ...live.agents, ...children]);
   const groups = history
     ? history.departments
     : simulation
       ? sample.departments
       : [
           ...local.departments,
+          ...(children.length ? ["Run specialists"] : []),
           ...(live.agents.length ? ["Local sessions"] : []),
         ];
   const index = Math.min(cursor ?? log.length - 1, log.length - 1);
@@ -250,7 +264,8 @@ function Space({ workspace, events, initialView = "", query = "" }: Props) {
               : cursor === null
                 ? "Local · agents & sessions"
                 : "Local · history"}
-          　 {agents.filter((a) => active(states.get(a.id))).length} active
+          {" · "}
+          {agents.filter((a) => active(states.get(a.id))).length} active
         </small>
         {editable && view !== "Runs" && (
           <button

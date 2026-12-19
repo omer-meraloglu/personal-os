@@ -11,10 +11,11 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 const { sessions, store, providers } = require("./runtime.cjs");
-app.setName("Personal OS");
+const brand = require("./brand.json");
+app.setName(brand.product);
 const profile =
   process.env.PERSONAL_OS_TEST_DIR ||
-  path.join(app.getPath("appData"), "Personal OS");
+  path.join(app.getPath("appData"), brand.product);
 app.setPath("userData", profile);
 const entry = path.join(__dirname, "../dist/index.html");
 let win;
@@ -23,33 +24,6 @@ else {
   app.on("second-instance", () => win?.show());
   app.whenReady().then(() => {
     const storage = store(profile);
-    const { stopAll: stopAgents, ...agentBridge } =
-      require("./provider.cjs").agents({
-        getFile: () => storage.tools().codex,
-        async confirm({ provider, count, goal, model, file }) {
-          const source =
-            provider === "codex"
-              ? "Codex CLI: " +
-                file +
-                "\nUses your signed-in provider account and may incur charges. Only proceed if you trust this executable."
-              : "Ollama: " +
-                model +
-                " on 127.0.0.1:11434\nOnly proceed if you trust this local service and model.";
-          const { response } = await dialog.showMessageBox(win, {
-            type: "question",
-            message: "Allow up to " + count + " agent calls for this run?",
-            detail:
-              source +
-              "\n\nThe goal, agent instructions and intermediate answers will be shared with the provider. Avoid secrets.\n\nGoal preview: " +
-              goal.slice(0, 450) +
-              (goal.length > 450 ? "…" : ""),
-            buttons: ["Cancel", "Run agents"],
-            defaultId: 0,
-            cancelId: 0,
-          });
-          return response === 1;
-        },
-      });
     const pty = sessions(
       storage,
       (event) => {
@@ -102,6 +76,91 @@ else {
         webviewTag: false,
       },
     });
+    const inference = require("./inference.cjs").createInference({
+      profile,
+      win,
+      onModeChange: (next) => {
+        stopAgents();
+        if (next === "local") pty.stopProviders();
+      },
+    });
+    const unavailable = () => {
+      throw Error("Library could not open. Your data is unchanged.");
+    };
+    let library = { libraryRead: unavailable, libraryWrite: unavailable };
+    try {
+      const { close, ...methods } = require("./library.cjs").library(
+        profile,
+        require("electron").safeStorage,
+      );
+      library = methods;
+      app.once("will-quit", close);
+    } catch {
+      console.error(
+        "Personal library unavailable. Other modules remain accessible.",
+      );
+    }
+    const { stopAll: stopAgents, ...agentBridge } =
+      require("./provider.cjs").agents({
+        getFile: (provider = "codex") => storage.tools()[provider],
+        mode: inference.mode,
+        async agentPrompt({ provider, file, prompt }) {
+          if (inference.mode() === "local") return false;
+          const pages = prompt.match(/[\s\S]{1,720}/gu) || [];
+          for (const [i, page] of pages.entries()) {
+            const { response } = await dialog.showMessageBox(win, {
+              type: "question",
+              message:
+                "Share with " +
+                provider +
+                "? " +
+                (i + 1) +
+                " / " +
+                pages.length,
+              detail:
+                file +
+                "\nThis request may incur charges. Review the text before sending.\n\n" +
+                page,
+              buttons: [
+                "Cancel",
+                i === pages.length - 1 ? "Allow once" : "Review next",
+              ],
+              defaultId: 0,
+              cancelId: 0,
+            });
+            if (
+              response !== 1 ||
+              inference.mode() === "local" ||
+              storage.tools()[provider] !== file
+            )
+              return false;
+          }
+          return pages.length > 0;
+        },
+        async confirm({ provider, count, goal, model, file }) {
+          const source =
+            provider !== "ollama"
+              ? (provider === "claude" ? "Claude Code" : "Codex") +
+                " CLI: " +
+                file +
+                "\nUses your signed-in provider account and may incur charges. Only proceed if you trust this executable."
+              : "Ollama: " +
+                model +
+                " on 127.0.0.1:11434\nOnly proceed if you trust this local service and model.";
+          const { response } = await dialog.showMessageBox(win, {
+            type: "question",
+            message: "Allow up to " + count + " agent calls for this run?",
+            detail:
+              source +
+              "\n\nThe goal, agent instructions and intermediate answers will be shared with the provider. Avoid secrets.\n\nGoal preview: " +
+              goal,
+            buttons: ["Cancel", "Run agents"],
+            defaultId: 0,
+            cancelId: 0,
+          });
+          return response === 1;
+        },
+      });
     win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
     win.webContents.on("will-navigate", (e) => e.preventDefault());
     win.webContents.on("render-process-gone", () => pty.stopAll());
@@ -109,12 +168,21 @@ else {
     win.webContents.on("render-process-gone", stopAgents);
     win.on("closed", stopAgents);
     app.on("before-quit", stopAgents);
+    for (const event of ["did-start-loading", "render-process-gone"])
+      win.webContents.on(event, () => inference.stop());
+    app.on("before-quit", () => inference.stop());
     const handlers = {
+      ...inference.bridge,
+      ...library,
+      pickDocuments: (folder) =>
+        require("./documents.cjs").pickDocuments(win, folder === true),
       ...agentBridge,
       isRepo: (dir) => fs.existsSync(path.join(storage.directory(dir), ".git")),
       load: storage.load,
       revoke: () => {
         stopAgents();
+        inference.stop();
+        pty.stopProviders();
         storage.revoke();
       },
       save: storage.save,
@@ -124,6 +192,7 @@ else {
         platform: os.platform(),
         memory: os.totalmem(),
         cpus: os.cpus().length,
+        folders: storage.folders(),
         tools: storage.tools(),
         home: os.homedir(),
       }),
@@ -134,9 +203,9 @@ else {
         const ext = isJson ? "json" : "csv";
         if (isJson) JSON.parse(data);
         const { filePath, canceled } = await dialog.showSaveDialog(win, {
-          title: "Export usage records",
-          defaultPath: "Usage." + ext,
-          filters: [{ name: "Usage data", extensions: [ext] }],
+          title: "Export a plaintext copy",
+          defaultPath: brand.product + "." + ext,
+          filters: [{ name: "Export", extensions: [ext] }],
         });
         if (canceled || !filePath) return;
         if (path.extname(filePath).toLowerCase() !== "." + ext)
@@ -167,6 +236,8 @@ else {
       async start(id, kind, cwd, cols, rows) {
         try {
           if (providers.includes(kind)) {
+            if (inference.mode() === "local")
+              return "External CLI blocked in Local mode. Choose Hybrid or Cloud in Models first.";
             const file = storage.tools()[kind];
             if (!file)
               return "CLI unavailable. Choose its executable in Settings.";
@@ -182,7 +253,11 @@ else {
               defaultId: 0,
               cancelId: 0,
             });
-            if (response !== 1 || file !== storage.tools()[kind])
+            if (
+              inference.mode() === "local" ||
+              response !== 1 ||
+              file !== storage.tools()[kind]
+            )
               return "Launch canceled";
           }
           pty.start(id, kind, cwd, cols, rows);
@@ -196,6 +271,7 @@ else {
       stop: pty.stop,
       stopAll: () => {
         stopAgents();
+        inference.stop();
         pty.stopAll();
       },
       ack: pty.ack,
