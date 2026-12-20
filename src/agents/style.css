@@ -430,3 +430,45 @@
   resize: vertical;
   cursor: text;
 }
+.studioGrid .patchReview {
+  margin: 12px 0;
+}
+.patchReview summary {
+  color: #f4d5ad;
+  cursor: pointer;
+  line-height: 24px;
+}
+.patchReview summary svg {
+  vertical-align: middle;
+  margin: 0 6px;
+}
+.patchReview fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+  border: 0;
+}
+.patchReview fieldset button {
+  width: fit-content;
+  background: #fff1;
+  white-space: normal;
+  text-align: left;
+}
+.patchReview pre,
+.patchReview strong,
+.patchReview p {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.patchReview pre {
+  user-select: text;
+  max-height: 205px;
+  overflow: auto;
+  padding: 10px;
+  background: #0d0b13b8;
+  border-radius: 9px;
+  margin: 0;
+  line-height: 1.6;
+}

@@ -50,7 +50,11 @@ async function extract(file) {
   let text;
   if (formats.indexOf(ext) < 6) {
     const binary = path.resolve(__dirname, "../dist/extract");
-    const dev = !require("electron").app?.isPackaged;
+    // The ad hoc bundle keeps the Electron executable name, so isPackaged
+    // can be false even when running from Contents/Resources/app.
+    const dev =
+      !process.resourcesPath ||
+      path.resolve(__dirname, "..") !== path.join(process.resourcesPath, "app");
     const temp = await fs.mkdtemp(
       path.join(require("node:os").tmpdir(), "pos-extract-"),
     );

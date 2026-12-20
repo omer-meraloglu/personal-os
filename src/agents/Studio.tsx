@@ -1,3 +1,4 @@
+import { Patch } from "./Patch";
 import type { Provider } from "./delegate";
 import { useEffect, useState } from "react";
 import {
@@ -614,6 +615,12 @@ export function Runs({
                   : "Assign workers to this manager in Studio first."}
               </p>
             )}
+            <Patch
+              busy={busy}
+              goal={goal}
+              update={setGoal}
+              answer={current?.result}
+            />
             <label>
               {engine === "local" ? "Source text" : "Task and context"}
               <textarea

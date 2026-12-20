@@ -1,12 +1,10 @@
-# Next engineering work
+# Next engineering milestone
 
-Prioritize Developer ID signing and notarization, clean Mac download verification, guided model setup and testing provider failures with long tasks.
+Prioritize a reproducible signed upgrade and a real multi-provider test before widening the beta.
 
-1. Re-run the packaged scenario. Capture a compact window and an external monitor, exercise input methods, paste, large PTY output, renderer recovery and cancellation using clean fixture CLIs. Add automated keyboard and accessibility coverage.
-2. Add migration fixtures for existing workspace and registry stores. Introduce a transactional event index keyed by workspace, origin and external ID. Test interruption, pagination, gaps and cursor replay with synthetic data.
-3. Confirm the actual runtime revision and obtain a supported, scoped desktop authorization design. Start read-only with capability reporting and revocation. Never scrape cookies or project records. Keep approval authority inside Aivora.
-4. Measure sustained streams and large layouts. Split main.tsx by navigation, workspace actions and preferences and profile bundle loading. Revisit packaging, code signing and security review before any distribution.
+1. With an authorized Apple signing identity, sign all helpers and the app consistently. On a second Mac, test a synthetic profile through install, create, decline access, relaunch, upgrade and restore. Confirm existing encrypted data remains readable and older profiles stay intact.
+2. With a separate approved test account and explicit cost limit, run a local manager and one external CLI worker against fictional notes. Inspect approval content, cancellation, redirected handoffs and interrupted recovery. Compare the transcript with the offline contracts.
+3. Measure idle CPU, pressure and battery over a sustained mixed workload. Test VoiceOver, keyboard-only navigation and reduced transparency on the signed build. Collect only synthetic fixtures.
+4. For Action-1, review base-model rights, expand independent bilingual scenarios and freeze splits. Validate refusal and clarification behavior before spending compute. Only proceed with training and model downloads after explicit approval. Keep all evaluation actions in the simulator.
 
-Before wider distribution beyond the unsigned beta, test upgrades and removal in clean user accounts, obtain Developer ID signing identities and notarize. Preserve the current-user install domain and fixed target path.
-
-For beta feedback, check tutorial clarity on a narrow window and with VoiceOver before considering changes to onboarding.
+Use [the checkpoint](docs/checkpoints/005.md) and [test instructions](README.md#development) to resume. Keep the public beta unchanged until release approval.

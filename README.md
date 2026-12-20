@@ -1,32 +1,48 @@
-# Personal OS · 0.2.0 beta
+# Personal OS · 0.3.0 local preview
 
-A local macOS desktop for parallel terminal work, notes, project organization and inspecting observable activity. The name is provisional. This is a development build.
+A Mac workspace for asking questions about your own documents, remembering decisions, reviewing tasks and working with agents. No account is required. The public 0.2.0 beta predates these features.
 
-## Install and launch on Apple Silicon
+![Assistant home](docs/testing/intelligence/home.png)
 
-[Download the unsigned Mac beta](https://github.com/omer-meraloglu/personal-os/releases/tag/v0.2.0) for macOS 12 or later. macOS may block installation. Check the release checksum first. Double-click the package and follow the installer. It installs only for the current user in `~/Applications`. Quit Personal OS before reinstalling. The installer contains the runtime, so no development tools are needed to use the app.
+## Launch or install on Apple Silicon
 
-Open **Personal OS** from your Desktop shortcut or your user Applications folder. You can drag the app to the Dock for one-click access. The installer leaves your Desktop alone. To create the shortcut on another Mac after installation, use this command once.
-
-    ln -s "$HOME/Applications/Personal OS.app" "$HOME/Desktop/Personal OS.app"
-
-This local development installer is unsigned and the app is ad hoc signed. Neither is notarized. Use a trusted local build. To remove the app, move the shortcut and the app from your user Applications folder to Trash. Workspace data stays in `~/Library/Application Support/Personal OS`.
-
-## Developer launch
+With the local build already on this Mac, open **Personal OS** on the Desktop or run the following from Terminal.
 
     cd ~/Desktop/PersonalOS
     open "build/Personal OS.app"
 
-For a fresh checkout, install Apple Command Line Tools with `xcode-select --install` if absent and use Node 20.17 or compatible Node 22 with npm. The local app bundle already includes its runtime.
+Quit the app before installing a new build. Open the package and follow the prompts to install in `~/Applications` for the current user.
+
+    open "build/Install Personal OS.pkg"
+
+The app is ad hoc signed and the installer is unsigned. Neither is notarized. macOS may reject transferred copies. Only use trusted builds. The installer leaves Desktop shortcuts and user data alone. On a new Mac, drag an alias of the installed app to the Desktop. Removing the app leaves the profile in Application Support. Back up important records before switching versions.
+
+## First five minutes
+
+1. Press **⌘J** for Home. Existing workspaces reopen the last saved view. Add a note or task without a model.
+2. For local chat, run a trusted local server. If Ollama and a model are already installed and the server is stopped, run `OLLAMA_NO_CLOUD=1 OLLAMA_HOST=127.0.0.1:11434 ollama serve` in Terminal. Stop this foreground server with Control-C when finished.
+3. Open **Models → Find models**, choose a local chat model and apply the settings. Model downloads require a separate confirmation and internet access. The app includes no weights. See [provider support](docs/PROVIDERS.md).
+4. Open **Library** and import a document. Enable library context on Home, inspect the selected evidence and ask a question. Check citations against the original. Hybrid search needs an embedding model and an index. Use Private for an unsaved local conversation.
+5. Use **Privacy** to see destinations, review grants and export or restore records. Library exports and agent history are plaintext. Protect those files. See [privacy and security](SECURITY.md).
+
+## Development
+
+Use macOS on Apple Silicon, Apple Command Line Tools with Swift, Node 24 and npm. Install dependencies once from a trusted network.
 
     npm ci
     npm start
 
-Use `npm run installer` to rebuild the bundle and create `build/Install Personal OS.pkg`. The build expands the package and verifies the app signature before saving it. After installing, run `node tests/desktop.cjs --installed` for an isolated smoke test.
+Build the standalone app with `npm run package` or both artifacts with `npm run installer`. Build products and previous staged bundles are ignored by Git. For local verification after building, run the following from the repository root in a graphical session.
 
-Use `npm run package` to rebuild the ad hoc signed macOS bundle. Building requires a macOS SDK with Swift and an internet connection for initial dependency installation. The app itself needs no server or API key. Build artifacts are ignored by Git. Rebuilds retain previous copies inside build/stage-*.
+    npm run lint
+    npm test
+    npm run test:runtime
+    node tests/desktop.cjs --bundle
+    node tests/intelligence.cjs --bundle
 
-## First use
+The desktop tests use separate temporary profiles. For an installed copy, use `node tests/desktop.cjs --installed`. See [test scope](docs/testing/ACCEPTANCE.md) for what each check covers.
+
+## Workspace controls
 
 Click **Tutorial** above Settings on the left to start the eight-step tour. In compact mode, look for the graduation cap. Use Next and Back or the arrow keys. Escape and Skip tour dismiss it. It only opens on request and always restarts at step one.
 
@@ -42,12 +58,6 @@ Open a project to authorize its starting directory or start with Home. Start ses
 | ⌘⌥ arrows | Move active window, add Shift to resize |
 | ⌘F | Search focused terminal |
 
-Agents → Studio lets you create, inspect, edit and delete agents. In an empty directory choose Create starter team. Otherwise create a manager and assign workers using Reports to. In Runs choose the manager, paste meeting notes and run offline to see the brief, action items and blockers. Select Ollama or Codex for generative tasks. Each approved manager run plans work, delegates to up to eight workers and combines their outputs. If the plan format is invalid, workers use their roles. Cancel in Runs. Tasks stop when the app closes.
+Use [Agents → Studio](docs/AGENT_RUNTIME.md) to create a team, edit reporting relationships and run a manager. Enable **Manager creates specialists** to allow bounded delegation. Check proposed changes in Runs before exporting a patch. The separate Explore demo uses simulated activity.
 
-Explore demo opens a separate 32-agent playback. Import Aivora history accepts only a sanitized JSON replay page. Usage opens your workspace ledger. Simulation is separate. Apps → Brand Deals is a local pipeline. The command field runs registered actions only.
-
-Read [security](SECURITY.md) before launching a provider CLI. See [verification](docs/testing/ACCEPTANCE.md), [current state](CURRENT_STATE.md) and [development instructions](AGENTS.md).
-
-![Workspace](docs/testing/screens/workspace.png)
-![Simulation](docs/testing/screens/orbit.png)
-# personal-os
+See [the implementation status](CURRENT_STATE.md), [performance observations](docs/performance/BENCHMARKS.md), [model research](research/README.md) and [continuation guide](AGENTS.md).

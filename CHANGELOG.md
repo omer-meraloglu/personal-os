@@ -1,3 +1,7 @@
+# 0.3.0 · local preview
+
+Added Home, saved and private chat, an encrypted personal library, local document extraction and hybrid retrieval, task and calendar drafts, reviewed recurring workflows, scoped export and restore. Added model selection, local recommendations, provider approvals and privacy controls. Managers can create bounded teams, request revisions and review proposed patches. Added a separate bilingual evaluation harness, offline research preflight and packaged regression coverage. The public release remains 0.2.0.
+
 # 0.2.0 beta · 2026-12-17
 Added agent and department management, reporting relationships, offline and model-backed runs, cancellation and workspace history. Updated the site with a simpler feature orbit, GitHub release download, new workflow footage and piano soundtrack.
 

@@ -76,6 +76,9 @@ else {
         webviewTag: false,
       },
     });
+    const project = require("./project.cjs").createProject({ win, dialog });
+    win.webContents.on("did-start-loading", () => project.clear());
+    win.webContents.on("render-process-gone", () => project.clear());
     const inference = require("./inference.cjs").createInference({
       profile,
       win,
@@ -172,6 +175,7 @@ else {
       win.webContents.on(event, () => inference.stop());
     app.on("before-quit", () => inference.stop());
     const handlers = {
+      ...project.bridge,
       ...inference.bridge,
       ...library,
       pickDocuments: (folder) =>
@@ -183,6 +187,7 @@ else {
         stopAgents();
         inference.stop();
         pty.stopProviders();
+        project.clear();
         storage.revoke();
       },
       save: storage.save,

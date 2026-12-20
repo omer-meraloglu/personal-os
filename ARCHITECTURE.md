@@ -9,3 +9,20 @@ Workspace JSON v1 ties preferences to UUID workspaces with independent window or
 src/agents/model.ts normalizes session transitions into ordered records, reconstructs state at a replay cursor and isolates demo events. The import adapter reads a selected page in memory. The graph uses the same state as the timeline. src/apps/data.ts handles manual and simulated ledgers, including explicit missing costs. Provider billing and authentication remain external. Directory selection grants a launch location, never an agent permission.
 
 Future adapters should report capabilities and provenance explicitly. See docs/integrations/AIVORA.md. Introduce indexed SQLite storage before long-lived subscriptions and cursor recovery. Consider native AppKit panels only after profiling. No remote extension loader.
+
+## 0.3.0 intelligence modules
+
+The v1 workspace remains authoritative for routing, geometry and PTY metadata. A new profile opens Home. Existing profiles retain their route. Home, Models, Agents, ledgers and xterm load separately. Defer terminal creation until a canvas is shown, then keep mounted PTYs alive across navigation. Restrict new native requests to the same trusted main frame and preload allowlist.
+
+| Boundary | Implementation | Contract |
+| --- | --- | --- |
+| Personal records | desktop/library.cjs | SQLite v1, encrypted JSON per record with workspace and ID authenticated. One transaction per batch. 12 MiB and 5,000 records per workspace. |
+| File extraction | desktop/documents.cjs and scripts/extract.swift | User-picked copies. UTF-8 or bounded native extraction. No recursive folder grant. |
+| Retrieval | src/intelligence/data.ts and retrieval.ts | Normalized keywords and recency ordering. Optional local model-specific vectors on overlapping passages. Explicit evidence selection. |
+| Assistant | desktop/inference.cjs, desktop/routing.cjs, src/inference.d.ts | Validated destinations, user-directed routing, cancellation and credential handling in main. No provider key is returned to the renderer. |
+| Agent control | src/agents/runner.ts, delegate.ts, desktop/provider.cjs | Bounded child scheduling and persisted events. Native process limits, per-call authorization and shutdown. See docs/AGENT_RUNTIME.md. |
+| Code review | desktop/project.cjs | Short-lived file selection and review tickets. Check one patch against its source and export separately. No direct writes to the checkout. |
+| Personal actions | src/intelligence/data.ts and Library.tsx | Explicit drafts, review schedules, previews and transactional task or note changes. Undo checks output changes first. |
+| Research | research/ | Separate synthetic bilingual evaluation with no user profile access. |
+
+Schema versions are checked before writes. Declarative backup parsing strips unrecognized fields and derived embeddings. Restored receipts have no undo authority and conversations are regrouped under fresh identifiers. No forced conversion of legacy stores. The SQLite API is synchronous and bounded. Transformation to an incremental background service is justified if the measured interactive budget is exceeded.

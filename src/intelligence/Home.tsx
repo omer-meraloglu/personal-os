@@ -1,3 +1,6 @@
+import WorkspacePrivacy from "./WorkspacePrivacy";
+import Restore from "./Restore";
+import { backup } from "./backup";
 import { useMemo, useEffect, useRef, useState, lazy, Suspense } from "react";
 import {
   ArrowUp,
@@ -212,12 +215,26 @@ export default function Home({
     navigate("Home");
     requestAnimationFrame(() => input.current?.focus());
   };
+  const [semantic, setSemantic] = useState<{
+    text: string;
+    model: string;
+    query: number[];
+  }>();
+  const semanticVector =
+    semantic?.text === question &&
+    semantic.model === info?.embedding &&
+    useLibrary
+      ? semantic.query
+      : undefined;
   const context = items.filter((r) =>
     ["Knowledge", "Memory", "Tasks", "Calendar", "Notes"].includes(r.kind),
   );
   const suggestions = useMemo(
-    () => (useLibrary ? rank(context, question).slice(0, 4) : []),
-    [items, question, useLibrary],
+    () =>
+      useLibrary
+        ? rank(context, question, semanticVector, info?.embedding).slice(0, 4)
+        : [],
+    [items, question, useLibrary, semanticVector],
   );
   const action =
     !privacy && !searching && !pinned && !useLibrary
@@ -273,7 +290,13 @@ export default function Home({
           : useLibrary
             ? suggestions
             : [];
-      const prompt = buildPrompt(q, sources, turns);
+      const prompt = buildPrompt(
+        q,
+        sources,
+        turns,
+        semanticVector,
+        info?.embedding,
+      );
       const answer = await api.aiGenerate(id, prompt, privacy);
       if (live.current !== id) return;
       const row = entry("Chats", q, answer, {
@@ -328,7 +351,7 @@ export default function Home({
         {route === "Home" ? "Assistant" : route}
         <span className="spacer" />
         {due.length > 0 && (
-          <button onClick={() => lib("Workflows")}>
+          <button onClick={() => open(due[0])}>
             {due.length} due for review
           </button>
         )}
@@ -426,6 +449,32 @@ export default function Home({
                   <ChevronRight />
                 </button>
               </div>
+            )}
+            {!searching && useLibrary && info?.embedding && question.trim() && (
+              <button
+                aria-pressed={!!semanticVector}
+                disabled={!!busy}
+                onClick={async () => {
+                  if (semanticVector) {
+                    setSemantic(undefined);
+                    return;
+                  }
+                  try {
+                    const query = await api.aiEmbed(question.slice(0, 1800));
+                    setSemantic({
+                      text: question,
+                      query,
+                      model: info.embedding,
+                    });
+                  } catch {
+                    say(
+                      "Local embeddings unavailable. Use keywords or update the index.",
+                    );
+                  }
+                }}
+              >
+                Hybrid search
+              </button>
             )}
             {!searching && sources.length > 0 && (
               <div className="attached">
@@ -637,19 +686,14 @@ export default function Home({
                   disabled={!loaded}
                   onClick={() =>
                     api
-                      .exportFile(
-                        JSON.stringify({
-                          version: 1,
-                          workspace: w.name,
-                          records: items,
-                        }),
-                      )
+                      .exportFile(backup(w.name, items))
                       .catch(() => say("Export failed."))
                   }
                 >
                   <Download />
                   Export library
                 </button>
+                {loaded && <Restore items={items} write={write} say={say} />}
                 {[
                   ["Chats", "Forget chats"],
                   ["Memory", "Forget memories"],
@@ -712,6 +756,11 @@ export default function Home({
                   ))}
                 </select>
               </label>
+              <WorkspacePrivacy
+                workspace={w.id}
+                active={activeTeam}
+                say={say}
+              />
               <h3>Assistant transfers and downloads · excludes CLI sessions</h3>
               {info?.history.length ? (
                 info.history.map((h, i) => (

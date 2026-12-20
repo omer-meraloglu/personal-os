@@ -9,6 +9,16 @@ const normalize = (s) =>
     .replace(/vega-\d+/g, "<slot>")
     .replace(/\s+/g, " ")
     .trim();
+function canonical(value) {
+  if (Array.isArray(value)) return value.map(canonical);
+  if (value && typeof value === "object")
+    return Object.fromEntries(
+      Object.keys(value)
+        .sort()
+        .map((k) => [k, canonical(value[k])]),
+    );
+  return value;
+}
 function verify(rows) {
   const ids = new Set(),
     groups = new Map(),
@@ -20,11 +30,26 @@ function verify(rows) {
     assert(["en", "tr"].includes(language));
     assert(!ids.has(id), "duplicate id");
     ids.add(id);
-    const raw = JSON.stringify(input);
+    assert.equal(typeof family, "string");
+    assert(family.length && input.instruction.trim().length);
+    assert(Array.isArray(input.context.allow));
+    const raw = JSON.stringify(canonical(input));
     assert(!exact.has(raw), "duplicate input");
     exact.add(raw);
     for (const key of [
       "family:" + family,
+      "effects:" +
+        normalize(
+          JSON.stringify(
+            canonical({
+              context: {
+                ...input.context,
+                allow: [...input.context.allow].sort(),
+              },
+              expected,
+            }),
+          ),
+        ),
       "text:" + normalize(input.instruction),
     ]) {
       assert(!groups.has(key) || groups.get(key) === split, "split leakage");
@@ -34,6 +59,8 @@ function verify(rows) {
     assert(id.endsWith("-" + language));
     const paired = pairs.get(pairId) || [];
     if (paired.length) {
+      assert.equal(family, paired[0].family);
+      assert.notEqual(language, paired[0].language);
       assert.deepEqual(expected, paired[0].expected);
       assert.deepEqual(input.context, paired[0].input.context);
       assert.equal(split, paired[0].split);

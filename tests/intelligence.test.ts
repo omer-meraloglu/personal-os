@@ -62,3 +62,69 @@ it("previews only unfinished tasks, tracks effects and rejects unknown actions",
   expect(receipt(rule, actions).refs).toEqual([actions[0].id]);
   expect(() => plan({ ...rule, category: "shell" }, [], "")).toThrow();
 });
+import { backup, restorePlan } from "../src/intelligence/backup";
+import { workflowBatch, nextReview } from "../src/intelligence/data";
+it("restores without granting imported receipts deletion power", () => {
+  const memory = entry("Memory", "home", "London");
+  const rule = entry("Workflows", "Make report", "", {
+    category: "Open task briefing",
+    date: "2027-04-01T10:00",
+    repeat: "Daily",
+  });
+  const copy = backup("First", [
+    memory,
+    rule,
+    receipt(rule, [memory]),
+    entry("Chats", "answer", "draft", { refs: [memory.id] }),
+  ]);
+  const { add, skipped } = restorePlan(copy, [memory]);
+  expect(skipped).toBe(1);
+  expect(add.find((r) => r.kind === "Receipt")?.refs).toBeUndefined();
+  expect(add.find((r) => r.kind === "Chats")?.refs).toEqual([]);
+  expect(add.find((r) => r.kind === "Workflows")?.done).toBe(true);
+  expect(() => restorePlan(backup("Duplicate", [rule, rule]), [])).toThrow();
+  expect(() =>
+    restorePlan(
+      backup("Invalid", [{ ...rule, category: "arbitrary tool" }]),
+      [],
+    ),
+  ).toThrow();
+});
+it("reviews recurring work once after missed dates and honors filters", () => {
+  const rule = entry("Workflows", "A", "", {
+    category: "Open task briefing",
+    date: "2026-04-01T10:00",
+    repeat: "Weekly",
+    filter: "atlas",
+  });
+  const rows = [entry("Tasks", "Atlas review"), entry("Tasks", "Shopping")];
+  const now = new Date("2026-04-22T11:00").getTime();
+  const actions = plan(rule, rows, "2026-04-22");
+  expect(actions[0].body).toBe("Atlas review");
+  expect(nextReview(rule, now)).toBe("2026-04-29T10:00");
+  const [result, log, updated] = workflowBatch(rule, actions, now);
+  expect(log.refs).toEqual([result.id]);
+  expect(updated.done).toBe(false);
+  expect(log.previousDate).toBe(rule.date);
+});
+import { compact, nearest, segments } from "../src/intelligence/retrieval";
+import { snippet } from "../src/intelligence/data";
+it("finds later passages with a matching index, rejects invalid vectors and preserves overlap", () => {
+  const doc = entry("Knowledge", "source", "x".repeat(2100) + " final detail");
+  const parts = segments(doc.body);
+  expect(parts.length).toBe(2);
+  const indexed = {
+    ...doc,
+    index: "local",
+    passages: parts.map((c, i) => ({
+      offset: c.offset,
+      code: compact(i ? [0.2, 0.7] : [1, -0.9]),
+    })),
+  };
+  expect(nearest(indexed, [0, 1], "local").offset).toBe(1440);
+  expect(snippet(indexed, "result", [0, 1], "local").excerpt).toContain(
+    "final detail",
+  );
+  expect(rank([indexed], "result", [0, 1], "different")).toEqual([]);
+  expect(() => compact([0, 0])).toThrow();
+});

@@ -1,7 +1,8 @@
 type TerminalKind = "zsh" | "bash" | "shell" | "claude" | "codex";
 interface Window {
   os?: IntelligenceBridge &
-    PersonalBridge & {
+    PersonalBridge &
+    ProjectBridge & {
       agentBegin(
         runId: string,
         provider: "codex" | "ollama" | "claude",

@@ -31,6 +31,8 @@ export default function Models() {
   const [busy, working] = useState("");
   const [digest, verify] = useState("");
   const [target, pull] = useState("");
+  const [custom, endpoint] = useState("");
+  const [objective, prefer] = useState("balanced");
   const [key, password] = useState("");
   const [report, show] = useState("");
   const active = useRef("");
@@ -40,6 +42,7 @@ export default function Models() {
     const s = await api.aiStatus();
     status(s);
     choose(s.provider);
+    endpoint(s.custom || "");
     select(s.model);
     limit(s.context);
     switchMode(s.mode);
@@ -57,6 +60,12 @@ export default function Models() {
       <div className="models">{notice || "Checking desktop settings…"}</div>
     );
   const local = info.local.includes(provider);
+  const pending =
+    provider === "Custom" &&
+    (info.provider !== "Custom" || custom !== info.custom);
+  const caps =
+    models.find((m) => m.name === model)?.capabilities ||
+    info.registry[provider];
   const ollama = provider === "Ollama";
   const allowed = (m: AIMode) =>
     Object.keys(info.endpoints).filter(
@@ -108,6 +117,7 @@ export default function Models() {
   ) =>
     run("Waiting for Ollama…", async (id) => {
       const response = await api.aiManage(id, action, name);
+      if (action === "measure") return response;
       if (action === "inspect") {
         show(response);
         return name;
@@ -191,13 +201,48 @@ export default function Models() {
             </label>
           )}
         </div>
+        {provider === "Custom" && (
+          <label>
+            OpenAI-compatible base URL
+            <input
+              autoComplete="off"
+              value={custom}
+              onChange={(e) => {
+                password("");
+                endpoint(e.target.value);
+              }}
+              placeholder="https://models.example.com/v1"
+            />
+            {pending
+              ? "Apply settings and approve this destination before entering its dedicated key. Changing destinations removes the previous custom key."
+              : "Only use a key issued for this destination."}
+          </label>
+        )}
         <p>
           {info.endpoints[provider]}
           {local
             ? " · Use a trusted server that runs locally and does not forward prompts."
             : " · Your input and any attached context will be reviewed before sending."}
         </p>
-        {!local && (
+        <details>
+          <summary>Capabilities · {provider}</summary>
+          <p>
+            Adapter · text requests ·{" "}
+            {caps.streaming === "adapter" ? "streaming" : "single response"} ·{" "}
+            {caps.local ? "loopback" : "external"} · pricing unknown
+          </p>
+          <p>
+            Model reports · text {caps.text} · context{" "}
+            {caps.context?.toLocaleString() || "unknown"} · vision {caps.vision}{" "}
+            · reasoning {caps.reasoning} · tools {caps.tools} · embeddings{" "}
+            {caps.embeddings} · structured output {caps.structured}
+          </p>
+          <p>
+            Use Recommend for installed Ollama metadata. A reported feature does
+            not enable tools or image input in chat.
+          </p>
+        </details>
+        {!local && !pending && (
           <div className="row">
             <LockKeyhole />
             <input
@@ -216,7 +261,7 @@ export default function Models() {
               disabled={!key}
               onClick={() =>
                 run("Saving key…", async () => {
-                  await api.aiCredential(provider, key);
+                  await api.aiCredential(provider, key, custom);
                   password("");
                   status(await api.aiStatus());
                   return "Key protected by system storage.";
@@ -258,6 +303,7 @@ export default function Models() {
                   model: model.trim(),
                   context,
                   embedding,
+                  custom,
                 });
                 if (mode !== info.mode) stopTeams();
                 await load();
@@ -293,6 +339,54 @@ export default function Models() {
               : "Start with a small quantized model."}{" "}
             Disk size excludes runtime overhead and context memory.
           </p>
+          {ollama && (
+            <>
+              <div className="row">
+                <label>
+                  Local preference
+                  <select
+                    value={objective}
+                    onChange={(e) => prefer(e.target.value)}
+                  >
+                    <option value="balanced">Balanced</option>
+                    <option value="responsive">Low latency</option>
+                    <option value="complex">Complex work</option>
+                  </select>
+                </label>
+                <button
+                  onClick={() =>
+                    run("Waiting for Ollama…", async (id) => {
+                      const { choice, models } = await api.aiRecommend(
+                        id,
+                        context,
+                        objective,
+                      );
+                      list(models);
+                      if (!choice)
+                        return "No confirmed local fit. Try a shorter context or choose a model manually.";
+                      select(choice.name);
+                      return (
+                        "Suggested " +
+                        choice.name +
+                        " · " +
+                        GB(choice.budget) +
+                        " estimated allocation at " +
+                        context +
+                        " context. Select Apply settings to use it."
+                      );
+                    })
+                  }
+                >
+                  Recommend
+                </button>
+              </div>
+              <p>
+                Checks metadata for up to 24 installed models. Estimates exclude
+                other running apps. Measure runs one local test prompt with the
+                saved context.
+              </p>
+            </>
+          )}
           {models.map((m) => (
             <div className="aiModel" key={m.name}>
               <button
@@ -314,6 +408,9 @@ export default function Models() {
               {ollama && (
                 <>
                   <span className="spacer" />
+                  <button onClick={() => manage("measure", m.name)}>
+                    Measure
+                  </button>
                   <button onClick={() => manage("inspect", m.name)}>
                     Model details
                   </button>

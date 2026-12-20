@@ -1,7 +1,21 @@
-# Trust boundary
-See [desktop controls](docs/security/TERMINALS.md). Local UI commands navigate or change state. Closing running sessions, archiving and stopping all require confirmation. External provider programs have a separate launch warning. No payment, credential, infrastructure or external communication automation exists. Never place credentials in notes or ledger fields. The app has no provider secret store. Future API credentials require an OS-backed vault.
+# Trust boundaries and privacy
 
-The local profile is plaintext. Settings → Forget folder and CLI selections clears saved grants and overrides. Default PATH discovery still applies. Existing sessions continue until stopped. A folder grant checks only the launch location. Shell commands inherit user privileges. Do not import unreviewed history. Report issues without credentials, terminal contents or private project data.
+## What stays local
 
-## Agent tasks
-Approved generative runs share task input, agent roles, instructions and intermediate results with the selected provider. Codex CLI can send data externally and incur charges. Ollama uses loopback and requires an installed model. The desktop host limits call counts, duration and concurrency. Treat responses as untrusted text. Review provider permissions and avoid sensitive prompts. The app keeps up to 20 runs per workspace in plaintext local storage. Delete runs separately from agent definitions. Stopping a run cannot recall submitted input or charges.
+A fresh profile uses Local mode. The restricted renderer cannot open arbitrary network connections. Only a verified Electron main frame may invoke the narrow preload methods. The assistant contacts configured runtimes on loopback. No account is required. Runtime discovery, installation and indexing are user actions. Loopback servers are third-party software and can themselves forward requests. Only trust servers under your control.
+
+The personal library uses SQLite with an AES-256-GCM encrypted payload for each row. A fresh nonce is generated for each write and the workspace and record IDs are authenticated. The profile stores the data key wrapped by [Electron safeStorage](https://www.electronjs.org/docs/latest/api/safe-storage). On macOS this depends on the login keychain. If it is unavailable the library refuses protected writes. Lost keys cannot recover ciphertext. Identifiers, database sizes and access timing are visible. Plaintext exists in the running application, export files and temporary private copies during native file extraction. Treat the signed-in user as the security principal.
+
+Legacy layout files, canvas notes, CLI grants, agent runs, usage and deals are separate plaintext stores. Shell histories are controlled by the shell. Do not store secrets in those fields. Library cleanup affects only that workspace's library. Saved replies can quote deleted evidence. Remove those conversations separately. Chat expiry is enforced while the personal surface is open. Private conversations use a local destination and skip saved history. Local inference software and the OS can still retain their own logs.
+
+## What can leave
+
+Hybrid and Cloud enable explicit external requests. Native confirmation shows destination and prompt content before a send. Private requests fail closed on an external destination. Credentials are encrypted by the native host and are never exported. Removing a saved key does not revoke it at its provider. Review [transport controls](docs/PROVIDERS.md). Model downloads use Ollama's registry after a separate confirmation. Agents and interactive CLI sessions have independent consent paths. A transfer can incur charges even if a job is cancelled.
+
+The Privacy page lists saved credential names, folder grants, detected coding tools, active workspace information, library storage and assistant approvals. The assistant transfer log tracks approved sends and downloads. It cannot audit network traffic from other programs. Grant revocation clears folder and tool selections and terminates managed providers. A user shell still has ordinary account privileges. See [terminal boundaries](docs/security/TERMINALS.md).
+
+## Untrusted input
+
+Document and model output is treated as data. A saved workflow requires a user preview. No background schedule performs unreviewed changes. A specialist plan must fit the provider allowlist, team size and dependency rules. A proposed code change is checked against the source and can only be exported as a separate patch. Never apply generated code without independent review. The structured runtime is text-only. CLI flags are defense in depth and cannot guarantee process isolation. No tenant isolation, cryptographic erasure, enterprise policy control or independent audit is claimed.
+
+Report issues with a minimal synthetic reproduction. Exclude personal files, terminal contents, credentials, conversation text and real provider logs.

@@ -7,7 +7,8 @@ const out = process.argv.includes("--capture")
   ? path.resolve("docs/testing/intelligence")
   : profile;
 const model = process.argv.find((a) => a.startsWith("--local="))?.slice(8);
-const bundle = process.argv.includes("--bundle");
+const installed = process.argv.includes("--installed");
+const bundle = installed || process.argv.includes("--bundle");
 let app, p;
 const errors = [];
 const start = async () => {
@@ -15,9 +16,12 @@ const start = async () => {
   app = await _electron.launch({
     ...(bundle
       ? {
-          executablePath: path.resolve(
-            "build/Personal OS.app/Contents/MacOS/Electron",
-          ),
+          executablePath: installed
+            ? path.join(
+                require("node:os").homedir(),
+                "Applications/Personal OS.app/Contents/MacOS/Electron",
+              )
+            : path.resolve("build/Personal OS.app/Contents/MacOS/Electron"),
           args: [],
         }
       : { args: ["."] }),
@@ -53,6 +57,7 @@ const rows = () =>
   try {
     console.log(profile);
     await start();
+    if (process.argv.includes("--readers-only")) return await testReaders();
     await p.locator(".composer").waitFor();
     await p.waitForTimeout(250);
     assert.match(
@@ -126,6 +131,15 @@ const rows = () =>
     if (model) {
       const models = await p.evaluate(() => window.os.aiList("Ollama"));
       assert(models.some((m) => m.name === model));
+      const rec = await p.evaluate(() =>
+        window.os.aiRecommend("review", 4096, "balanced"),
+      );
+      assert(rec.models.some((r) => r.name === model));
+      console.log(
+        "Model selection examined",
+        rec.models.length,
+        "local candidates",
+      );
       await p.evaluate(
         (m) =>
           window.os.aiConfigure({
@@ -133,12 +147,34 @@ const rows = () =>
             provider: "Ollama",
             model: m,
             context: 4096,
+            embedding: m,
           }),
         model,
       );
+      const probe = await p.evaluate(() =>
+        window.os
+          .aiEmbed("The garden team grows herbs.")
+          .then((v) => v.length)
+          .catch(() => 0),
+      );
+      console.log("Local embedding dimensions", probe);
       await nav("Library");
       await click("Knowledge");
-      await p.locator(".libraryList button").first().click();
+      if (probe) {
+        await click("Update index");
+        await p.getByText(/Index up to date/).click({ timeout: 60000 });
+        await p.getByLabel("Search records").fill("garden plants");
+        await click("Hybrid");
+        await p
+          .locator("button[aria-pressed=true]")
+          .filter({ hasText: "Hybrid" })
+          .waitFor({ timeout: 30000 });
+      }
+      await p
+        .locator(".libraryList button")
+        .filter({ hasText: "Field notes.md" })
+        .first()
+        .click();
       await click("Ask about this");
       await p
         .getByLabel("Message", { exact: true })
@@ -220,9 +256,45 @@ const rows = () =>
           "Live team",
           (await p.locator(".jobResult").first().innerText()).slice(0, 300),
         );
-        await p.locator("summary").first().click();
+        await p.locator(".report summary").first().click();
+        const answer = await p.locator(".jobResult").first().innerText();
+        assert.match(answer, /Lina/i);
+        assert.match(answer, /Tuesday/i);
+        assert.match(answer, /proof/i);
       }
       await snap(name.toLowerCase());
+      if (name === "Agents") {
+        const root = path.join(profile, "fixture"),
+          save = path.join(profile, "change.patch");
+        fs.mkdirSync(root);
+        const js = path.join(root, "index.js");
+        fs.writeFileSync(js, "export const color = 'green';\n");
+        await app.evaluate(
+          ({ dialog }, [root, js, save]) => {
+            dialog.showOpenDialog = async (_, options) => ({
+              filePaths: [
+                options.properties.includes("openDirectory") ? root : js,
+              ],
+            });
+            dialog.showSaveDialog = async () => ({ filePath: save });
+          },
+          [root, js, save],
+        );
+        await click("Review a code change");
+        await click("Choose project & file");
+        await p
+          .getByLabel("Proposed unified diff")
+          .fill(
+            "--- a/index.js\n+++ b/index.js\n@@ -1,1 +1,1 @@\n-export const color = 'green';\n+export const color = 'blue';\n",
+          );
+        await click("Check patch");
+        await p.getByText("Export reviewed patch").scrollIntoViewIfNeeded();
+        await snap("change-review");
+        await click("Export reviewed patch");
+        await p.getByText(/Patch exported/).waitFor();
+        assert.match(fs.readFileSync(save, "utf8"), /blue/);
+        assert.match(fs.readFileSync(js, "utf8"), /green/);
+      }
     }
     await nav("Settings");
     await click("Light Glass");
@@ -257,9 +329,74 @@ const rows = () =>
     await click("Clear library");
     await p.getByText(/Removed .* records/).waitFor();
     assert.equal((await rows()).length, 0);
+    await p.locator(".personalAlert").click();
+    await p.locator('.privacyPanel input[type="file"]').setInputFiles(file);
+    await click("Confirm restore");
+    await p.getByText(/Restored .* records/).waitFor();
+    assert((await rows()).some((a) => a.body.includes("Tuesday")));
+    await click("Agent and ledger data");
+    if (model) {
+      const copy = path.join(profile, "runs.json");
+      await app.evaluate(({ dialog }, file) => {
+        dialog.showSaveDialog = async () => ({
+          filePath: file,
+          canceled: false,
+        });
+      }, copy);
+      await p.getByLabel("Export Run history").click();
+      await p.getByLabel("Clear Run history").click();
+      await p.getByText("Run history cleared.").waitFor();
+      assert(JSON.parse(fs.readFileSync(copy)).data.length);
+      assert.equal(
+        await p.evaluate(() =>
+          Object.keys(localStorage).some((k) =>
+            k.startsWith("personal.os.runs.1:"),
+          ),
+        ),
+        false,
+      );
+    }
+    await testReaders();
     assert.deepEqual(errors, []);
     console.log("Intelligence regression passed");
   } finally {
     if (app) await app.close();
   }
 })();
+
+async function testReaders() {
+  if (process.platform === "darwin") {
+    const png = path.join(profile, "garden.png"),
+      pdf = path.join(profile, "garden.pdf");
+    await p.evaluate(() => {
+      const el = document.createElement("div");
+      el.style.cssText =
+        "background:white;color:black;padding:60px;font:52px Helvetica";
+      el.textContent = "Garden Atlas";
+      document.body.replaceChildren(el);
+    });
+    await p.screenshot({ path: png, scale: "css" });
+    const encoded = await app.evaluate(async ({ BrowserWindow }) =>
+      (
+        await BrowserWindow.getAllWindows()[0].webContents.printToPDF({
+          printBackground: true,
+        })
+      ).toString("base64"),
+    );
+    fs.writeFileSync(pdf, Buffer.from(encoded, "base64"));
+    await app.evaluate(
+      ({ dialog }, files) => {
+        dialog.showOpenDialog = async () => ({
+          filePaths: files,
+          canceled: false,
+        });
+      },
+      [pdf, png],
+    );
+    const copies = await p.evaluate(() => window.os.pickDocuments(false));
+    assert.equal(copies.length, 2);
+    for (const item of copies)
+      assert.match(item.text, /garden/i, item.name + " " + (item.error || ""));
+    console.log("PDF and image OCR verified");
+  }
+}

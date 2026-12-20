@@ -68,7 +68,7 @@ function library(profile, protect) {
       uuid.test(space) &&
         Array.isArray(rows) &&
         Array.isArray(remove) &&
-        rows.length <= 500 &&
+        rows.length <= 5000 &&
         remove.length <= 5000,
     );
     let bytes = 0;

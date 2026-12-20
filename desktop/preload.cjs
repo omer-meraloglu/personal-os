@@ -1,6 +1,10 @@
 const { contextBridge, ipcRenderer } = require("electron");
 const os = {};
 for (const key of [
+  "aiRecommend",
+  "projectPick",
+  "projectReview",
+  "projectExport",
   "libraryRead",
   "libraryWrite",
   "pickDocuments",

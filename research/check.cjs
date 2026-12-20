@@ -80,3 +80,126 @@ test("replay recorded local model outputs without contacting Ollama", () => {
   });
   assert.deepEqual(summarize(replay), report.overall);
 });
+
+const { pack, prepare, replay } = require("./prepare.cjs");
+const fs = require("node:fs");
+const path = require("node:path");
+const { createHash } = require("node:crypto");
+const hash = (x) => createHash("sha256").update(x).digest("hex");
+function temporary(t) {
+  const root = fs.mkdtempSync(
+    path.join(require("node:os").tmpdir(), "action-check-"),
+  );
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  return root;
+}
+test("training export is deterministic, isolated, frozen and never overwritten", (t) => {
+  const target = path.join(temporary(t), "data");
+  const manifest = prepare(target, 2);
+  assert.deepEqual(pack(2).manifest, manifest);
+  assert.deepEqual(
+    JSON.parse(fs.readFileSync(path.join(target, "manifest.json"))),
+    manifest,
+  );
+  const data = fs.readFileSync(path.join(target, "train.jsonl"), "utf8");
+  assert.equal(hash(data), manifest.dataSHA256);
+  assert.deepEqual(
+    data
+      .trim()
+      .split("\n")
+      .map((s) => JSON.parse(s)),
+    examples("train", 2),
+  );
+  assert.deepEqual(
+    Object.values(manifest.splits).map((s) => s.cases),
+    [24, 16, 32],
+  );
+  assert.throws(() => prepare(target, 1), /EEXIST/);
+  assert.throws(() => pack(101));
+});
+test("historical responses reproduce rewards, reject altered cases, contract and scores", () => {
+  const preview = require("./validation-preview.json");
+  const expected = [1, 1, 0, -1, 0, 0];
+  assert.deepEqual(replay(preview), {
+    cases: 6,
+    coverage: 0.75,
+    verifiedReward: expected,
+    manifestBound: false,
+  });
+  const fixture = { ...preview, contract: pack().manifest };
+  assert.deepEqual(replay(fixture).verifiedReward, expected);
+  for (const mutate of [
+    (r) => r.results.reverse(),
+    (r) => (r.results[0].response = "null"),
+    (r) => (r.results[0].ms = -1),
+    (r) => r.contract.splits.validation.cases++,
+    (r) => (r.overall.complete = 1),
+    (r) => (r.contract = null),
+    (r) => {
+      delete r.contract;
+      r.date = "other";
+    },
+  ]) {
+    const report = structuredClone(fixture);
+    mutate(report);
+    assert.throws(() => replay(report));
+  }
+});
+test("offline provenance preflight reads only synthetic files and rejects revoked or modified data", (t) => {
+  const root = temporary(t);
+  const base = path.join(root, "base"),
+    rights = path.join(root, "rights.json"),
+    dataset = path.join(root, "dataset");
+  fs.mkdirSync(base);
+  prepare(dataset, 1);
+  const record = {
+    base: "fixture",
+    reviewer: "fixture",
+    revision: "none",
+    license: "synthetic",
+    trainingAllowed: true,
+    datasetReviewed: true,
+    sha256: {},
+  };
+  const files = {
+    "config.json": '{"model_type":"llama"}',
+    "model.safetensors": "synthetic bytes only",
+    LICENSE: "fixture",
+    "tokenizer.json": "{}",
+    "tokenizer_config.json": "{}",
+  };
+  for (const [file, data] of Object.entries(files)) {
+    fs.writeFileSync(path.join(base, file), data);
+    record.sha256[file] = hash(data);
+  }
+  function run(expectedError) {
+    fs.writeFileSync(rights, JSON.stringify(record));
+    const { status, stderr, stdout } = require("node:child_process").spawnSync(
+      "python3",
+      [
+        "-I",
+        "-B",
+        path.join(__dirname, "local_lora.py"),
+        dataset,
+        base,
+        rights,
+      ],
+      { encoding: "utf8" },
+    );
+    if (expectedError) {
+      assert.notEqual(status, 0);
+      assert.match(stderr, expectedError);
+    } else {
+      assert.equal(status, 0, stderr);
+      assert.match(JSON.parse(stdout).verified, /provenance/);
+    }
+  }
+  run();
+  record.trainingAllowed = false;
+  run(/training rights/);
+  record.trainingAllowed = true;
+  fs.writeFileSync(path.join(base, "model.safetensors"), "changed");
+  run(/Model files changed/);
+  fs.appendFileSync(path.join(dataset, "train.jsonl"), " ");
+  run(/Training data changed/);
+});

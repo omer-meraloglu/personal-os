@@ -1,3 +1,4 @@
+import { segments, compact, type Passage } from "./retrieval";
 import { useEffect, useRef, useState } from "react";
 import {
   Plus,
@@ -20,7 +21,7 @@ import {
   rank,
   duplicate,
   plan,
-  receipt,
+  workflowBatch,
   routines,
   type Entry,
   type Kind,
@@ -61,6 +62,7 @@ export default function Library({
     [busy, progress] = useState(""),
     [max, show] = useState(60);
   const [vec, vector] = useState<number[]>();
+  const searchId = useRef(0);
   const cancel = useRef(false);
   useEffect(
     () => () => {
@@ -79,6 +81,7 @@ export default function Library({
     propose(undefined);
   }
   function change(k: Kind | "All") {
+    searchId.current++;
     tab(k);
     query("");
     show(60);
@@ -111,6 +114,7 @@ export default function Library({
       title: draft.title.trim(),
       at: Date.now(),
       vector: undefined,
+      passages: undefined,
       index: undefined,
       done: draft.kind === "Workflows" ? false : draft.done,
       source: draft.source || "Added by you",
@@ -193,17 +197,33 @@ export default function Library({
       (a) =>
         ["Knowledge", "Memory", "Notes", "Tasks", "Calendar"].includes(
           a.kind,
-        ) && a.index !== info?.embedding,
+        ) &&
+        (a.index !== info?.embedding || !a.passages?.length),
     );
     try {
       for (const [i, row] of rows.entries()) {
-        progress("Indexing " + (i + 1) + " of " + rows.length);
-        const v = await api.aiEmbed(
-          (row.title + "\n" + row.body).slice(0, 1800),
-        );
+        const passages: Passage[] = [];
+        const chunks = segments(row.body);
+        for (const [k, part] of chunks.entries()) {
+          if (cancel.current) return;
+          progress(
+            "Indexing " +
+              (i + 1) +
+              " of " +
+              rows.length +
+              " · passage " +
+              (k + 1) +
+              " of " +
+              chunks.length,
+          );
+          const v = await api.aiEmbed(row.title + "\n" + part.text);
+          passages.push({ offset: part.offset, code: compact(v) });
+        }
         if (
           cancel.current ||
-          !(await write([{ ...row, index: info?.embedding, vector: v }]))
+          !(await write([
+            { ...row, index: info?.embedding, passages, vector: undefined },
+          ]))
         )
           return;
       }
@@ -220,11 +240,7 @@ export default function Library({
     if (!preview?.length) return;
     if (rule.done && !window.confirm("This workflow already ran. Apply again?"))
       return;
-    const batch = [
-      ...preview,
-      receipt(rule, preview),
-      { ...rule, done: true, at: Date.now() },
-    ];
+    const batch = workflowBatch(rule, preview);
     if (await write(batch)) {
       propose(undefined);
       say("Saved locally. Open Receipt to review or undo.");
@@ -241,7 +257,16 @@ export default function Library({
       await write(
         [
           { ...r, body: "Undone", refs: [] },
-          ...(rule ? [{ ...rule, done: false }] : []),
+          ...(rule && rule.kind === "Workflows" && rule.at === r.at
+            ? [
+                {
+                  ...rule,
+                  done: r.previousDone,
+                  date: r.previousDate,
+                  at: Date.now(),
+                },
+              ]
+            : []),
         ],
         results.map((a) => a.id),
       )
@@ -346,6 +371,7 @@ export default function Library({
               placeholder="Search records"
               value={q}
               onChange={(e) => {
+                searchId.current++;
                 query(e.target.value);
                 vector(undefined);
                 show(60);
@@ -353,12 +379,20 @@ export default function Library({
             />
             {q && info?.embedding && (
               <button
-                onClick={() =>
-                  api
+                aria-pressed={!!vec}
+                onClick={() => {
+                  if (vec) {
+                    vector(undefined);
+                    return;
+                  }
+                  const id = ++searchId.current;
+                  void api
                     .aiEmbed(q.slice(0, 1800))
-                    .then(vector)
-                    .catch(() => say("Local embeddings unavailable."))
-                }
+                    .then((v) => {
+                      if (searchId.current === id) vector(v);
+                    })
+                    .catch(() => say("Local embeddings unavailable."));
+                }}
               >
                 Hybrid
               </button>
@@ -482,6 +516,44 @@ export default function Library({
                   />
                 </label>
               )}
+              {draft.kind === "Workflows" && (
+                <>
+                  {draft.date && (
+                    <label>
+                      Repeat review
+                      <select
+                        value={draft.repeat || "Once"}
+                        onChange={(e) =>
+                          edit({
+                            ...draft,
+                            repeat: e.target.value as Entry["repeat"],
+                          })
+                        }
+                      >
+                        <option>Once</option>
+                        <option>Daily</option>
+                        <option>Weekly</option>
+                      </select>
+                    </label>
+                  )}
+                  {draft.category !== routines[3] && (
+                    <label>
+                      Only include records containing
+                      <input
+                        maxLength={100}
+                        placeholder="Optional word or phrase"
+                        value={draft.filter || ""}
+                        onChange={(e) =>
+                          edit({ ...draft, filter: e.target.value })
+                        }
+                      />
+                    </label>
+                  )}
+                  <small>
+                    Due reviews appear in Home. You approve each run.
+                  </small>
+                </>
+              )}
               {(draft.kind !== "Workflows" ||
                 draft.category === routines[3]) && (
                 <label>
@@ -517,7 +589,17 @@ export default function Library({
               {current.kind === "Memory" && (
                 <small>{current.confidence || "Confirmed"} by you</small>
               )}
-              {current.date && <p>{current.date.replace("T", " ")}</p>}
+              {current.date && (
+                <p>
+                  {current.date.replace("T", " ")}{" "}
+                  {current.repeat && " · " + current.repeat}
+                </p>
+              )}
+              {current.filter &&
+                current.kind === "Workflows" &&
+                current.category !== routines[3] && (
+                  <p>Contains “{current.filter}”</p>
+                )}
               <div className="personalLine">
                 {current.kind === "Tasks" && (
                   <button

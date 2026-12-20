@@ -271,3 +271,118 @@ test("GGUF verifies before transfer and creates only a local content-addressed m
   );
   assert.equal(f.prompts.length, 1);
 });
+
+test("custom requests require a trusted URL, exact key binding and approval of every page", async (t) => {
+  const f = setup(t, () =>
+    Response.json({ choices: [{ message: { content: "yes" } }] }),
+  );
+  const base = "https://gateway.example.com/v1";
+  const cfg = { ...remote, provider: "Custom", custom: base };
+  for (const custom of [
+    "http://gateway.example.com",
+    "https://127.0.0.1",
+    "https://a.internal",
+    "https://name@gateway.example.com",
+    base + "?key=x",
+    "https://example.com:8080",
+    "https://bad-.com",
+  ])
+    await assert.rejects(f.api.aiConfigure({ ...cfg, custom }), /HTTPS/);
+  await assert.rejects(f.api.aiConfigure({ ...cfg, mode: "local" }));
+  await f.api.aiConfigure({ ...cfg, custom: base + "/" });
+  assert.throws(
+    () => f.api.aiCredential("Custom", "test-key", base + "2"),
+    /destination/,
+  );
+  f.api.aiCredential("Custom", "test-key", base);
+  await assert.rejects(f.api.aiGenerate("denied", "private"));
+  assert.equal(f.requests.length, 0);
+  f.setup.electron.dialog.showMessageBox = async (_, q) => {
+    f.prompts.push(q);
+    return { response: 1 };
+  };
+  const api = createInference(f.setup).bridge;
+  assert.equal(await api.aiGenerate("approved", "x".repeat(721)), "yes");
+  assert.equal(f.prompts.length, 4);
+  for (const p of f.prompts.slice(-2))
+    assert.ok(p.detail.includes(base + "/chat/completions"));
+  assert.equal(f.requests[0].url, base + "/chat/completions");
+  assert.equal(f.requests[0].headers.Authorization, "Bearer test-key");
+  assert.equal(api.aiStatus().history[0].provider, base);
+  await api.aiConfigure({ ...cfg, custom: base + "2" });
+  assert.deepEqual(api.aiStatus().credentials, []);
+  await assert.rejects(api.aiGenerate("blocked", "private"), /key/);
+  assert.equal(f.requests.length, 1);
+});
+test("recommendation inspects installed models without loading or applying them", async (t) => {
+  const f = setup(t, (url) => {
+    assert.ok(url.endsWith("/show"));
+    return Response.json({
+      capabilities: ["completion", "tools"],
+      model_info: {
+        "general.architecture": "llama",
+        "llama.context_length": 8192,
+      },
+    });
+  });
+  await assert.rejects(
+    f.api.aiRecommend("invalid", 4096, "fast"),
+    /preferences/,
+  );
+  assert.equal(f.requests.length, 0);
+  const { choice } = await f.api.aiRecommend("pick", 4096, "balanced");
+  assert.equal(choice.name, "tiny:q4");
+  assert.equal(choice.capabilities.tools, "reported");
+  assert.equal(choice.capabilities.vision, "unknown");
+  assert.equal(f.api.aiStatus().model, "");
+  assert.equal(
+    (await f.api.aiRecommend("long", 16384, "complex")).choice,
+    null,
+  );
+});
+test("routing rejects unsupported, unreported and oversized models", () => {
+  const { recommend } = require("../desktop/routing.cjs");
+  const unit = 1024 ** 3;
+  const small = {
+    name: "small",
+    size: unit,
+    loaded: true,
+    capabilities: { local: true, text: "reported", context: 4096 },
+  };
+  const large = { ...small, name: "large", size: 4 * unit, loaded: false };
+  const invalid = [
+    { ...large, size: 8 * unit },
+    ...[{ local: false }, { context: null }, { text: "unknown" }].map(
+      (attrs) => ({
+        ...small,
+        capabilities: { ...small.capabilities, ...attrs },
+      }),
+    ),
+  ];
+  assert.equal(recommend(invalid, 4096, "complex", 16 * unit), null);
+  assert.equal(
+    recommend([large, small], 4096, "responsive", 16 * unit).name,
+    "small",
+  );
+  assert.equal(
+    recommend([large, small], 4096, "complex", 16 * unit).name,
+    "large",
+  );
+});
+test("measurement reports only valid local decode timing", async (t) => {
+  let duration = 2e9;
+  const f = setup(t, (url, args) => {
+    assert.ok(url.endsWith("/generate"));
+    assert.equal(JSON.parse(args.body).options.num_predict, 40);
+    return Response.json({
+      response: "colors",
+      done: true,
+      eval_count: 30,
+      eval_duration: duration,
+    });
+  });
+  const measure = () => f.api.aiManage("probe", "measure", "tiny:q4");
+  assert.match(await measure(), /15\.0 tokens\/s/);
+  duration = "2";
+  assert.match(await measure(), /decode rate unknown/);
+});

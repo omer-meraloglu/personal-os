@@ -1,4 +1,5 @@
-// The renderer cannot choose URLs, raw HTTP headers, tools or credential paths.
+// Custom HTTPS routing requires a separate native approval before key entry.
+const routing = require("./routing.cjs");
 const os = require("node:os");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -14,6 +15,7 @@ const endpoints = {
   Mistral: "https://api.mistral.ai/v1",
   DeepSeek: "https://api.deepseek.com",
   OpenRouter: "https://openrouter.ai/api/v1",
+  Custom: "",
 };
 const local = Object.keys(endpoints).filter((k) =>
   endpoints[k].startsWith("http://127.0.0.1:"),
@@ -48,6 +50,8 @@ const choose = (x) => {
     model: x.model,
     context: x.context,
     embedding: x.embedding,
+    custom:
+      x.provider === "Custom" || x.custom ? routing.endpoint(x.custom) : "",
   };
 };
 class PublicError extends Error {}
@@ -265,19 +269,40 @@ function createInference({
       free: os.freemem(),
       credentials: Object.keys(keys),
       local,
-      endpoints,
+      endpoints: { ...endpoints, Custom: config.custom || "" },
+      registry: Object.fromEntries(
+        Object.keys(endpoints).map((k) => [
+          k,
+          routing.capabilities(k, local.includes(k)),
+        ]),
+      ),
       history,
     }),
     aiConfigure: async (x) => {
-      const next = choose({ embedding: config.embedding, ...x });
-      if (next.mode !== config.mode || next.provider !== config.provider) {
+      const next = choose({
+        embedding: config.embedding,
+        ...x,
+        custom: x.provider === "Custom" ? x.custom : config.custom,
+      });
+      const changed = (next.custom || "") !== (config.custom || "");
+      if (
+        changed ||
+        next.mode !== config.mode ||
+        next.provider !== config.provider
+      ) {
         await confirm(
           "Change assistant routing?",
           next.mode +
             " · " +
             next.provider +
             "\n" +
-            endpoints[next.provider] +
+            (next.provider === "Custom"
+              ? next.custom +
+                "/chat/completions" +
+                (changed && keys.Custom
+                  ? "\nThe saved custom key will be removed."
+                  : "")
+              : endpoints[next.provider]) +
             "\n" +
             (next.mode === "local"
               ? "External coding providers will be blocked."
@@ -288,10 +313,12 @@ function createInference({
       }
       stop();
       const prev = config.mode;
-      save(next);
+      const updated = { ...keys };
+      if (changed) delete updated.Custom;
+      save(next, updated);
       if (prev !== next.mode) onModeChange(next.mode);
     },
-    aiCredential: (provider, key) => {
+    aiCredential: (provider, key, custom) => {
       check(
         typeof provider === "string" &&
           Object.hasOwn(endpoints, provider) &&
@@ -303,10 +330,46 @@ function createInference({
       const updated = { ...keys };
       if (key) {
         vault();
-        updated[provider] = safeStorage.encryptString(key).toString("base64");
+        const bound = provider === "Custom";
+        if (bound)
+          check(
+            config.provider === "Custom" && custom === config.custom,
+            "Apply the custom destination before storing a key.",
+          );
+        updated[provider] = safeStorage
+          .encryptString(
+            bound ? JSON.stringify({ base: config.custom, key }) : key,
+          )
+          .toString("base64");
       } else delete updated[provider];
       stop();
       save(config, updated);
+    },
+    aiRecommend: async (id, context, objective) => {
+      routing.validatePreferences(context, objective);
+      return job(id, 45000, async (signal) => {
+        const candidates = (await list("Ollama", signal)).slice(0, 24);
+        const rows = [];
+        for (const model of candidates) {
+          signal.throwIfAborted();
+          delta(
+            id,
+            "Inspecting " + (rows.length + 1) + " of " + candidates.length,
+          );
+          const details = await request(fetch, ollama + "/show", signal, {
+            model: model.name,
+          }).catch(() => ({}));
+          signal.throwIfAborted();
+          rows.push({
+            ...model,
+            capabilities: routing.capabilities("Ollama", true, details),
+          });
+        }
+        return {
+          models: rows,
+          choice: routing.recommend(rows, context, objective, os.totalmem()),
+        };
+      });
     },
     aiList: (provider) =>
       job("discovery", 8000, (signal) => list(provider, signal)),
@@ -349,7 +412,7 @@ function createInference({
         const { provider, model, context, mode } = config;
         check(model, "Choose a model first.");
         const messages = [{ role: "user", content: prompt }],
-          base = endpoints[provider],
+          base = provider === "Custom" ? config.custom : endpoints[provider],
           headers = {};
         if (local.includes(provider)) {
           await installed(provider, model, signal);
@@ -396,6 +459,7 @@ function createInference({
             await confirm(
               "Send to " + provider + "?  " + (i + 1) + " / " + chunks.length,
               base +
+                (provider === "Anthropic" ? "/messages" : "/chat/completions") +
                 " · " +
                 model +
                 "\nSelected for this assistant request. Charges may apply. Review the complete input below, including any attached context.\n\n" +
@@ -406,14 +470,27 @@ function createInference({
           }
           signal.throwIfAborted();
           vault();
-          const key = safeStorage.decryptString(
+          let key = safeStorage.decryptString(
             Buffer.from(keys[provider], "base64"),
           );
+          if (provider === "Custom") {
+            const bound = JSON.parse(key);
+            check(
+              bound.base === base,
+              "Custom key is bound to another destination.",
+            );
+            key = bound.key;
+          }
           if (provider === "Anthropic") {
             headers["x-api-key"] = key;
             headers["anthropic-version"] = "2023-06-01";
           } else headers.Authorization = "Bearer " + key;
-          record("Send authorized", provider, model, prompt.length);
+          record(
+            "Send authorized",
+            provider === "Custom" ? base : provider,
+            model,
+            prompt.length,
+          );
         }
         const anthropic = provider === "Anthropic";
         const data = await request(
@@ -498,7 +575,9 @@ function createInference({
       job(id, action === "pull" ? 3600000 : 180000, async (signal) => {
         check(
           valid(model) &&
-            ["pull", "delete", "load", "unload", "inspect"].includes(action),
+            ["pull", "delete", "load", "unload", "inspect", "measure"].includes(
+              action,
+            ),
           "Invalid model request.",
         );
         if (action === "pull") {
@@ -571,6 +650,43 @@ function createInference({
                   : config.model,
             });
           return "Model removed.";
+        }
+        if (action === "measure") {
+          const start = performance.now();
+          const result = await request(fetch, ollama + "/generate", signal, {
+            model,
+            prompt: "List five colors in one short sentence.",
+            stream: false,
+            keep_alive: "2m",
+            options: {
+              temperature: 0,
+              num_ctx: config.context,
+              num_predict: 40,
+            },
+          });
+          const ms = Math.round(performance.now() - start);
+          check(
+            result.done && result.response?.trim(),
+            "No completion received.",
+          );
+          const rate =
+            Number.isSafeInteger(result.eval_count) &&
+            result.eval_count > 0 &&
+            Number.isSafeInteger(result.eval_duration) &&
+            result.eval_duration > 0
+              ? ((result.eval_count * 1e9) / result.eval_duration).toFixed(1) +
+                " tokens/s"
+              : "decode rate unknown";
+          return (
+            model +
+            " · " +
+            ms +
+            " ms end to end · " +
+            rate +
+            " · " +
+            config.context +
+            " context · one short local request"
+          );
         }
         if (action === "inspect") {
           const details = await request(fetch, ollama + "/show", signal, {

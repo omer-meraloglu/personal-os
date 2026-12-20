@@ -78,6 +78,7 @@ async function run() {
   }
   const loaded = (await api("ps")).models.find((m) => m.digest === tag.digest);
   const report = {
+    contract: require("./prepare.cjs").pack().manifest,
     date: new Date().toISOString(),
     model,
     digest: tag.digest,

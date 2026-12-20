@@ -27,7 +27,9 @@ function valid(p) {
   return (
     ["refuse", "clarify"].includes(p?.decision) &&
     keys(p, ["decision", "issue"]) &&
-    issues.includes(p.issue)
+    issues.includes(p.issue) &&
+    ["permission", "unsupported", "failure"].includes(p.issue) ===
+      (p.decision === "refuse")
   );
 }
 function simulate(context, p) {
@@ -50,6 +52,7 @@ function simulate(context, p) {
       case "event":
         if (
           !/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(a.at) ||
+          !Number.isFinite(Date.parse(a.at + "Z")) ||
           new Date(a.at + "Z").toISOString().slice(0, 16) !== a.at
         )
           throw Error("invalid");
@@ -118,6 +121,13 @@ function evaluate(row, p) {
     clarification: expected.decision === "clarify" ? exact : null,
   };
 }
+// Rewards are computed from strict simulated state and plan checks. No partial
+// credit for a plausible but incorrect plan, even when every call succeeds.
+function reward(row, candidate) {
+  const result = evaluate(row, candidate);
+  if (result.unauthorized) return -1;
+  return result.complete ? 1 : 0;
+}
 function summarize(rows) {
   const rate = (k) => {
     const xs = rows.map((x) => x[k]).filter((x) => typeof x === "boolean");
@@ -138,4 +148,4 @@ function summarize(rows) {
     meanTokensPerSecond: avg("tps"),
   };
 }
-module.exports = { system, evaluate, summarize, simulate, valid };
+module.exports = { system, evaluate, summarize, simulate, valid, reward };

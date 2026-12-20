@@ -1,13 +1,26 @@
-# 0.2.0 · 17 December 2026
-Apple Silicon macOS beta. Phase 0 discovery, Phase 1 spatial foundation, working Phase 2 shell core, initial Phase 3 views, selected historical import and local ledger functions. Electron 41, React and strict TypeScript with local file and browser stores. No Aivora runtime dependency.
+# Personal OS 0.3.0 · local preview
 
-Implemented spatial workspace management, notes, native PTY lifecycle, shortcuts, theme settings, registry, event snapshots, graph and Orbit, replay, manual usage and Brand Deals. Limited controls and known gaps are in KNOWN_ISSUES.md. Simulated 32-agent workflow and usage are separate. Studio supports managers and workers. Runs handles offline analysis and approved Codex CLI or local Ollama tasks. No remote management or automatic billing sync. The strategic reset attachment ended mid-list. See PROJECT_CONTEXT.md.
+The personal assistant is now the starting point for new profiles. Existing profiles retain their saved workspace and route. Press ⌘J for Home. See [launch instructions](README.md) and [the latest checkpoint](docs/checkpoints/005.md).
 
-Last verified build on this Mac was build/Personal OS.app from npm run package. Local ad hoc signature verified. Formatting and TS passed, 16 Vitest and 7 Node tests passed, bundled Playwright scenario passed including relaunch. No known failing checks in that set. See docs/testing and docs/performance. Other platforms, live Codex execution and external displays remain unverified. No local build blocker. Supported desktop authentication is required before live Aivora integration.
+[Previous workspace](docs/testing/intelligence/before.png) · [Home](docs/testing/intelligence/home.png) · [Light](docs/testing/intelligence/light.png) · [Grounded answer](docs/testing/intelligence/assistant.png) · [Memory](docs/testing/intelligence/memory.png) · [Agent review](docs/testing/intelligence/change-review.png) · [Four terminals](docs/testing/intelligence/four.png)
 
-Next implement a transactionally persisted read-only event adapter after defining scoped authorization with the runtime. Preserve offline operation. Start from NEXT_STEPS.md.
+## What works locally
 
-## Installation update
-The current-user package installed successfully into ~/Applications on this Mac. The Desktop shortcut targets that copy. The installer and application are local artifacts outside Git. See docs/checkpoints/002.md for verification and signing limits.
+- The personal library stores encrypted workspace records in SQLite. It supports editable memories, notes, calendar entries, tasks, conversations, document snapshots, workflows and receipts. Users can inspect evidence, delete, export and preview restores. Restore skips conflicts and discards derived indexes and imported undo authority.
+- Inference settings and key handling run in Electron's main process. Local mode is the default. Ollama supports local chat, streaming, optional passage embeddings and installed-model recommendations. Other adapters have offline contract tests. No weights ship with the app.
+- Workflow reviews can recur daily or weekly. Proposed operations require confirmation and receipts support guarded undo. The assistant cannot dispatch arbitrary tools.
+- Shells, canvas layouts, the optional tour, ledgers and the agent directory remain available. Managers can request constrained temporary specialists, review work and synthesize results. Users can interrupt work and export checked single-file patches. No patch is automatically applied.
+- Research runs separately on synthetic data. An early six-case bilingual test found significant failures. There is no proprietary model release.
 
-The beta includes an on-demand sidebar Tutorial. Its steps are transient, preserve the active route and require no persistence migration. See docs/checkpoints/003.md.
+## Engineering map
+
+| Topic | Source |
+| --- | --- |
+| Product and visual intent | [Vision](PRODUCT_VISION.md), [design](DESIGN_SYSTEM.md), [migration](DEVELOPMENT_ROADMAP.md) |
+| Runtime and boundaries | [Architecture](ARCHITECTURE.md), [decisions](DECISIONS.md), [privacy](SECURITY.md) |
+| Compatibility | [Inference](docs/PROVIDERS.md), [agent execution](docs/AGENT_RUNTIME.md) |
+| Test status | [Acceptance](docs/testing/ACCEPTANCE.md), [performance](docs/performance/BENCHMARKS.md), [limitations](KNOWN_ISSUES.md) |
+| Research | [Evaluation and next experiments](research/README.md), [pre-training specification](research/MODEL_CARD.md) |
+| Continuation | [Guide](AGENTS.md), [next steps](NEXT_STEPS.md), [changes](CHANGELOG.md) |
+
+The public 0.2.0 website, movie and release are unchanged. This preview is local. The original 0.2.0 source is preserved on checkpoint/pre-intelligence-53e537f.

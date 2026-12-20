@@ -478,6 +478,13 @@ function createStore(workspace: string) {
       }
       setPaused(false);
     },
+    clearHistory() {
+      if (controller || locked) return false;
+      localStorage.removeItem(key);
+      state = { runs: [], error: "" };
+      listeners.forEach((fn) => fn());
+      return true;
+    },
     remove: (id: string) => {
       if (!controller) publish(state.runs.filter((r) => r.id !== id));
     },
