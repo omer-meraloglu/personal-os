@@ -4,7 +4,6 @@ import {
   Download,
   RefreshCw,
   ShieldCheck,
-  LockKeyhole,
   Check,
   HardDrive,
 } from "lucide-react";
@@ -13,8 +12,7 @@ import "./models.css";
 const GB = (n: number) => (n / 2 ** 30).toFixed(1) + " GiB";
 const modes: Record<AIMode, string> = {
   local: "Local",
-  hybrid: "Hybrid",
-  cloud: "Cloud",
+  subscriptions: "Local + subscriptions",
 };
 const error = (e: unknown) =>
   String(e).split("Error: ").at(-1) || "Request failed.";
@@ -31,9 +29,9 @@ export default function Models() {
   const [busy, working] = useState("");
   const [digest, verify] = useState("");
   const [target, pull] = useState("");
-  const [custom, endpoint] = useState("");
+
   const [objective, prefer] = useState("balanced");
-  const [key, password] = useState("");
+
   const [report, show] = useState("");
   const active = useRef("");
   const offRef = useRef<(() => void) | null>(null);
@@ -42,7 +40,7 @@ export default function Models() {
     const s = await api.aiStatus();
     status(s);
     choose(s.provider);
-    endpoint(s.custom || "");
+
     select(s.model);
     limit(s.context);
     switchMode(s.mode);
@@ -60,23 +58,16 @@ export default function Models() {
       <div className="models">{notice || "Checking desktop settings…"}</div>
     );
   const local = info.local.includes(provider);
-  const pending =
-    provider === "Custom" &&
-    (info.provider !== "Custom" || custom !== info.custom);
   const caps =
     models.find((m) => m.name === model)?.capabilities ||
     info.registry[provider];
   const ollama = provider === "Ollama";
-  const allowed = (m: AIMode) =>
-    Object.keys(info.endpoints).filter(
-      (k) => m === "hybrid" || info.local.includes(k) === (m === "local"),
-    );
   const reset = (p: string) => {
     choose(p);
     select(p === info.provider ? info.model : "");
     list([]);
     say("");
-    password("");
+
     show("");
   };
   async function run(label: string, fn: (id: string) => Promise<string>) {
@@ -137,7 +128,7 @@ export default function Models() {
     <div className="models">
       <div className="row">
         <ShieldCheck />
-        <strong>Assistant routing</strong>
+        <strong>Workspace providers</strong>
         <span className="spacer" />
         <small>
           {modes[info.mode]} · {info.provider} ·{" "}
@@ -152,7 +143,6 @@ export default function Models() {
               aria-pressed={mode === m}
               onClick={() => {
                 switchMode(m);
-                reset(allowed(m).includes(provider) ? provider : allowed(m)[0]);
               }}
             >
               {modes[m]}
@@ -162,15 +152,13 @@ export default function Models() {
         <p>
           {mode === "local"
             ? "Assistant requests stay on loopback. External coding providers are blocked. Ordinary shells still have network access."
-            : mode === "hybrid"
-              ? "Choose a local runtime or explicitly select a cloud provider. No automatic fallback."
-              : "Each external assistant request requires approval. Charges may apply."}
+            : "Home uses local models. Open Claude Code or Codex from the sidebar with your signed-in subscription. No API keys. Provider plan limits and extra usage settings apply."}
         </p>
         <div className="aiFields">
           <label>
             Runtime
             <select value={provider} onChange={(e) => reset(e.target.value)}>
-              {allowed(mode).map((x) => (
+              {info.local.map((x) => (
                 <option key={x}>{x}</option>
               ))}
             </select>
@@ -178,9 +166,7 @@ export default function Models() {
           <label>
             Model ID
             <input
-              placeholder={
-                local ? "Find models or enter ID" : "Provider model ID"
-              }
+              placeholder={"Find models or enter ID"}
               value={model}
               onChange={(e) => select(e.target.value)}
             />
@@ -201,35 +187,16 @@ export default function Models() {
             </label>
           )}
         </div>
-        {provider === "Custom" && (
-          <label>
-            OpenAI-compatible base URL
-            <input
-              autoComplete="off"
-              value={custom}
-              onChange={(e) => {
-                password("");
-                endpoint(e.target.value);
-              }}
-              placeholder="https://models.example.com/v1"
-            />
-            {pending
-              ? "Apply settings and approve this destination before entering its dedicated key. Changing destinations removes the previous custom key."
-              : "Only use a key issued for this destination."}
-          </label>
-        )}
         <p>
-          {info.endpoints[provider]}
-          {local
-            ? " · Use a trusted server that runs locally and does not forward prompts."
-            : " · Your input and any attached context will be reviewed before sending."}
+          {info.endpoints[provider]} · Use a trusted local server that does not
+          forward prompts.
         </p>
         <details>
           <summary>Capabilities · {provider}</summary>
           <p>
             Adapter · text requests ·{" "}
             {caps.streaming === "adapter" ? "streaming" : "single response"} ·{" "}
-            {caps.local ? "loopback" : "external"} · pricing unknown
+            {caps.local ? "loopback" : "external"}
           </p>
           <p>
             Model reports · text {caps.text} · context{" "}
@@ -242,49 +209,6 @@ export default function Models() {
             not enable tools or image input in chat.
           </p>
         </details>
-        {!local && !pending && (
-          <div className="row">
-            <LockKeyhole />
-            <input
-              type="password"
-              autoComplete="off"
-              value={key}
-              placeholder={
-                info.credentials.includes(provider)
-                  ? "Saved · enter replacement"
-                  : "API key"
-              }
-              aria-label="Provider API key"
-              onChange={(e) => password(e.target.value)}
-            />
-            <button
-              disabled={!key}
-              onClick={() =>
-                run("Saving key…", async () => {
-                  await api.aiCredential(provider, key, custom);
-                  password("");
-                  status(await api.aiStatus());
-                  return "Key protected by system storage.";
-                })
-              }
-            >
-              Save key
-            </button>
-            {info.credentials.includes(provider) && (
-              <button
-                onClick={() =>
-                  run("Removing key…", async () => {
-                    await api.aiCredential(provider, "");
-                    status(await api.aiStatus());
-                    return "Key removed.";
-                  })
-                }
-              >
-                Remove key
-              </button>
-            )}
-          </div>
-        )}
         <div className="row">
           {local && (
             <button onClick={discover}>
@@ -303,7 +227,6 @@ export default function Models() {
                   model: model.trim(),
                   context,
                   embedding,
-                  custom,
                 });
                 if (mode !== info.mode) stopTeams();
                 await load();

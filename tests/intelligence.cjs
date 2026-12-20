@@ -35,6 +35,9 @@ const start = async () => {
   p = await app.firstWindow();
   p.on("pageerror", (e) => errors.push(e.message));
   p.setDefaultTimeout(6000);
+  await p.locator(".rail").waitFor();
+  if (await p.locator('.rail [title="Build"][aria-pressed="true"]').count())
+    await nav("Home");
   await p.locator(".personalBar").waitFor();
   console.log("Window ready ms", Date.now() - now);
 };

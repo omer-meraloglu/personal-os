@@ -110,59 +110,46 @@ function setupForStream(t) {
       ),
   );
 }
-test("external inference requires credentials and explicit approval per send", async (t) => {
-  const { api, requests, prompts, modes } = setup(t);
-  await api.aiConfigure(remote);
-  await assert.rejects(api.aiGenerate("a", "input"), /key/);
-  api.aiCredential("OpenAI", "test-key");
-  await assert.rejects(
-    api.aiGenerate("strict", "private text", true),
-    /blocked/,
+test("every assistant destination is local even when subscription terminals are allowed", async (t) => {
+  const { api, requests, modes } = setupForStream(t);
+  await api.aiConfigure({ ...config, mode: "subscriptions" });
+  assert.deepEqual(modes, ["subscriptions"]);
+  assert.equal(api.aiCredential, undefined);
+  assert(
+    Object.values(api.aiStatus().endpoints).every((x) =>
+      x.startsWith("http://127.0.0.1:"),
+    ),
   );
-  await assert.rejects(api.aiGenerate("b", "private prompt"), /Cancelled/);
-  assert(prompts[1].detail.includes("private prompt"));
-  assert.equal(requests.length, 0);
-  assert.deepEqual(modes, ["hybrid"]);
-  assert.equal(api.aiStatus().history.length, 0);
+  await api.aiGenerate("one", "test");
+  assert(
+    requests.every(
+      (x) =>
+        x.url.startsWith("http://127.0.0.1:") &&
+        !x.headers.Authorization &&
+        !x.headers["x-api-key"],
+    ),
+  );
 });
-test("provider routing only sends approved requests to fixed hosts without persisting prompt or exposed key", async (t) => {
+test("reject direct cloud, proxy and custom routes before sending", async (t) => {
+  const { api, requests } = setup(t);
   for (const provider of [
     "OpenAI",
     "Anthropic",
+    "Custom",
+    "OpenRouter",
     "Gemini",
     "DeepSeek",
     "Mistral",
-    "OpenRouter",
-  ]) {
-    const f = setup(t, () =>
-      Response.json(
-        provider === "Anthropic"
-          ? { content: [{ type: "text", text: "ok" }] }
-          : { choices: [{ message: { content: "ok" } }] },
-      ),
+  ])
+    await assert.rejects(
+      api.aiConfigure({ ...config, mode: "subscriptions", provider }),
+      /Invalid/,
     );
-    f.setup.electron.dialog.showMessageBox = async () => ({ response: 1 });
-    await f.api.aiConfigure({ ...remote, provider });
-    f.api.aiCredential(provider, "test-key");
-    assert.equal(await f.api.aiGenerate("run", "private string"), "ok");
-    assert.equal(f.requests.length, 1);
-    const sent = f.requests[0];
-    assert(sent.url.startsWith(f.api.aiStatus().endpoints[provider] + "/"));
-    assert.equal(
-      provider === "Anthropic"
-        ? sent.headers["x-api-key"]
-        : sent.headers.Authorization,
-      provider === "Anthropic" ? "test-key" : "Bearer test-key",
-    );
-    assert.equal(f.api.aiStatus().history.length, 1);
-    const disk = readFileSync(
-      path.join(f.setup.profile, "intelligence-v1.json"),
-      "utf8",
-    );
-    assert(
-      !/private string|test-key/.test(disk + JSON.stringify(f.api.aiStatus())),
-    );
-  }
+  await assert.rejects(
+    api.aiConfigure({ ...config, mode: "cloud" }),
+    /Invalid/,
+  );
+  assert.equal(requests.length, 0);
 });
 test("cancel aborts the underlying request and frees a single concurrency slot", async (t) => {
   let resolve;
@@ -188,7 +175,7 @@ test("embedding stays opt-in and loopback only", async (t) => {
     Response.json({ embeddings: [[0.2, 0.8]] }),
   );
   await assert.rejects(api.aiEmbed("text"), /embedding/);
-  await api.aiConfigure({ ...remote, embedding: config.model });
+  await api.aiConfigure({ ...config, embedding: config.model });
   assert.deepEqual(await api.aiEmbed("text"), [0.2, 0.8]);
   assert.equal(requests.at(-1).url, "http://127.0.0.1:11434/api/embed");
 });
@@ -272,47 +259,22 @@ test("GGUF verifies before transfer and creates only a local content-addressed m
   assert.equal(f.prompts.length, 1);
 });
 
-test("custom requests require a trusted URL, exact key binding and approval of every page", async (t) => {
-  const f = setup(t, () =>
-    Response.json({ choices: [{ message: { content: "yes" } }] }),
+test("upgrades disable old keys and routes without silently deleting credentials", async (t) => {
+  const f = setup(t);
+  const file = path.join(f.setup.profile, "intelligence-v1.json");
+  require("node:fs").writeFileSync(
+    file,
+    JSON.stringify({ config: remote, keys: { OpenAI: "opaque" }, history: [] }),
   );
-  const base = "https://gateway.example.com/v1";
-  const cfg = { ...remote, provider: "Custom", custom: base };
-  for (const custom of [
-    "http://gateway.example.com",
-    "https://127.0.0.1",
-    "https://a.internal",
-    "https://name@gateway.example.com",
-    base + "?key=x",
-    "https://example.com:8080",
-    "https://bad-.com",
-  ])
-    await assert.rejects(f.api.aiConfigure({ ...cfg, custom }), /HTTPS/);
-  await assert.rejects(f.api.aiConfigure({ ...cfg, mode: "local" }));
-  await f.api.aiConfigure({ ...cfg, custom: base + "/" });
-  assert.throws(
-    () => f.api.aiCredential("Custom", "test-key", base + "2"),
-    /destination/,
-  );
-  f.api.aiCredential("Custom", "test-key", base);
-  await assert.rejects(f.api.aiGenerate("denied", "private"));
-  assert.equal(f.requests.length, 0);
-  f.setup.electron.dialog.showMessageBox = async (_, q) => {
-    f.prompts.push(q);
-    return { response: 1 };
-  };
   const api = createInference(f.setup).bridge;
-  assert.equal(await api.aiGenerate("approved", "x".repeat(721)), "yes");
-  assert.equal(f.prompts.length, 4);
-  for (const p of f.prompts.slice(-2))
-    assert.ok(p.detail.includes(base + "/chat/completions"));
-  assert.equal(f.requests[0].url, base + "/chat/completions");
-  assert.equal(f.requests[0].headers.Authorization, "Bearer test-key");
-  assert.equal(api.aiStatus().history[0].provider, base);
-  await api.aiConfigure({ ...cfg, custom: base + "2" });
-  assert.deepEqual(api.aiStatus().credentials, []);
-  await assert.rejects(api.aiGenerate("blocked", "private"), /key/);
-  assert.equal(f.requests.length, 1);
+  assert.equal(api.aiStatus().mode, "local");
+  assert.equal(api.aiStatus().provider, "Ollama");
+  assert.equal(api.aiStatus().legacyKeys, 1);
+  assert(!JSON.stringify(api.aiStatus()).includes("opaque"));
+  await assert.rejects(api.aiGenerate("probe", "hello"), /Choose/);
+  assert.equal(f.requests.length, 0);
+  await api.aiClearLegacyKeys();
+  assert.deepEqual(JSON.parse(readFileSync(file)).keys, {});
 });
 test("recommendation inspects installed models without loading or applying them", async (t) => {
   const f = setup(t, (url) => {

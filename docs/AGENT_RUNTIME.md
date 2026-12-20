@@ -3,7 +3,7 @@
 ## Run a delegated task
 
 1. Open Agents → Studio. Create a manager or choose the starter team.
-2. In Runs, select the manager and Ollama. Select an installed local model. For an external manager or worker, first enable Hybrid or Cloud mode, install and sign into the relevant CLI, and return to Runs.
+2. In Runs, select the manager and Ollama. Select an installed local model. For an external manager or worker, first enable Local + subscriptions in Models, install and sign into the relevant CLI, and return to Runs.
 3. Enable **Manager creates specialists**. Select the allowed worker providers and set the maximum team size. Include a reviewer or allow a single requested revision if needed.
 4. Provide the source text directly. Review each request. Stop run cancels active calls. Pause after current calls holds the next handoff so you can add direction. A paused run still has a deadline.
 5. Review the final answer against the worker results. Use a report in a fresh assignment to correct or recover work. Check the editable prompt for truncation before submitting.

@@ -6,7 +6,7 @@ const fs = require("node:fs"),
   os = require("node:os");
 const { agents } = require("../desktop/provider.cjs");
 const options = {
-  mode: () => "hybrid",
+  mode: () => "subscriptions",
   agentPrompt: async () => true,
   getFile: () => "/trusted/codex",
   confirm: async () => true,
@@ -33,6 +33,7 @@ test("CLI receives text over stdin in disposable cwd, ignores stderr and never e
   fs.writeFileSync(
     file,
     `#!/bin/sh
+if [ "$1" = login ]; then echo "Logged in using ChatGPT" >&2; exit; fi
 echo "discard this diagnostic" >&2
 pwd
 echo "$@"
@@ -144,10 +145,10 @@ test("Claude and Codex require consent and continued external authority", async 
         runCli: () => assert.fail("Unexpected CLI call"),
       });
     await assert.rejects(api.agentBegin(id, provider, 2, "task"), /Local/);
-    mode = "hybrid";
+    mode = "subscriptions";
     await api.agentBegin(id, provider, 2, "task");
     await assert.rejects(api.agentGenerate(id, "assignment"), /declined/);
-    mode = "hybrid";
+    mode = "subscriptions";
     consent = true;
     await assert.rejects(api.agentGenerate(id, "assignment"), /Local/);
     api.stopAll();
@@ -157,7 +158,15 @@ test("Claude fixture runs without project tools and shares exact prompt only aft
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "personal-os-agent-test-"));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const file = path.join(dir, "fixture");
-  fs.writeFileSync(file, '#!/bin/sh\necho "$@"\ncat\n', { mode: 0o700 });
+  fs.writeFileSync(
+    file,
+    `#!/bin/sh
+if [ "$1" = auth ]; then echo '{"loggedIn":true,"authMethod":"claude.ai","apiProvider":"firstParty"}'; exit; fi
+echo "$@"
+cat
+`,
+    { mode: 0o700 },
+  );
   let preview;
   const api = agents({
     ...options,
@@ -175,4 +184,32 @@ test("Claude fixture runs without project tools and shares exact prompt only aft
   assert.match(output, /--strict-mcp-config/);
   assert.ok(output.endsWith(preview));
   api.agentEnd(id);
+});
+test("sign-in checks reject API keys, alternate backends and ambiguous login output", () => {
+  const {
+    signedIn,
+    subscriptionArgs,
+  } = require("../desktop/subscriptions.cjs");
+  assert(signedIn("codex", "", "Logged in using ChatGPT\n"));
+  assert(!signedIn("codex", "", "Logged in using an API key"));
+  assert(!signedIn("codex", "Logged in using ChatGPT", "other account"));
+  for (const data of [
+    { loggedIn: false },
+    { authMethod: "apiKey" },
+    { apiProvider: "bedrock" },
+    { apiKeySource: "ANTHROPIC_API_KEY" },
+  ]) {
+    assert(
+      !signedIn(
+        "claude",
+        JSON.stringify({ authMethod: "claude.ai", loggedIn: true, ...data }),
+        "",
+      ),
+    );
+  }
+  assert(!signedIn("claude", "invalid", ""));
+  assert(subscriptionArgs("codex").includes('forced_login_method="chatgpt"'));
+  assert(
+    subscriptionArgs("claude").includes('{"forceLoginMethod":"claudeai"}'),
+  );
 });

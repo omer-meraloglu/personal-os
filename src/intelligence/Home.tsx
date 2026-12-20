@@ -630,20 +630,31 @@ export default function Home({
                 {local ? "Loopback server" : "External provider"}
               </p>
               <p>
-                External assistant requests need approval. Only use local
-                servers you trust. Local mode blocks managed cloud calls and
-                coding CLI launches. Ordinary shells can still access files and
-                the network.
+                Home chat uses local servers only. Subscription terminals send
+                data through the signed-in CLI. Local mode blocks managed
+                subscription sessions. Ordinary shells still have network
+                access.
               </p>
               <button onClick={() => navigate("Models")}>
-                Manage models and keys
+                Manage providers
                 <ChevronRight />
               </button>
+              {info?.legacyKeys ? (
+                <button
+                  onClick={async () => {
+                    try {
+                      await window.os!.aiClearLegacyKeys();
+                      status(await window.os!.aiStatus());
+                    } catch {
+                      say("Keys unchanged.");
+                    }
+                  }}
+                >
+                  Remove disabled API keys ({info.legacyKeys})
+                </button>
+              ) : null}
               <h3>Access on this Mac</h3>
               <p>
-                Credentials configured ·{" "}
-                {info?.credentials.join(", ") || "None"}
-                <br />
                 Coding tools detected ·{" "}
                 {["claude", "codex"].filter((k) => tools[k]).join(", ") ||
                   "None"}

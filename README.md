@@ -1,8 +1,13 @@
-# Personal OS · 0.3.0 local preview
+# Personal OS · 0.3.1
 
-A Mac workspace for asking questions about your own documents, remembering decisions, reviewing tasks and working with agents. No account is required. The public 0.2.0 beta predates these features.
+Build projects from one Mac workspace with local models, Claude Code and Codex. The app requires no cloud API keys. Home and Library remain available for local chat and personal records.
 
-![Assistant home](docs/testing/intelligence/home.png)
+## Start a project
+
+1. Press **⌘1** for Build and choose **Open project**. New profiles open here automatically.
+2. Use **Shell** to sign in to your installed CLIs if needed. Use `claude auth login` with Claude.ai or `codex login` with ChatGPT.
+3. Click Claude or Codex in the lower-left sidebar and open the terminal. Approve subscription access when prompted. Use the Build launcher to open additional terminals.
+4. Run `/usage` in Claude or `/status` in Codex. The sidebar picks up recognized remaining percentages for 15 minutes. Click a row to inspect the session and weekly limits. A dash means no fresh data. Check [provider support](docs/PROVIDERS.md) for details.
 
 ## Launch or install on Apple Silicon
 
@@ -17,7 +22,7 @@ Quit the app before installing a new build. Open the package and follow the prom
 
 The app is ad hoc signed and the installer is unsigned. Neither is notarized. macOS may reject transferred copies. Only use trusted builds. The installer leaves Desktop shortcuts and user data alone. On a new Mac, drag an alias of the installed app to the Desktop. Removing the app leaves the profile in Application Support. Back up important records before switching versions.
 
-## First five minutes
+## Local assistant
 
 1. Press **⌘J** for Home. Existing workspaces reopen the last saved view. Add a note or task without a model.
 2. For local chat, run a trusted local server. If Ollama and a model are already installed and the server is stopped, run `OLLAMA_NO_CLOUD=1 OLLAMA_HOST=127.0.0.1:11434 ollama serve` in Terminal. Stop this foreground server with Control-C when finished.
@@ -38,6 +43,7 @@ Build the standalone app with `npm run package` or both artifacts with `npm run 
     npm test
     npm run test:runtime
     node tests/desktop.cjs --bundle
+    node tests/subscriptions.cjs
     node tests/intelligence.cjs --bundle
 
 The desktop tests use separate temporary profiles. For an installed copy, use `node tests/desktop.cjs --installed`. See [test scope](docs/testing/ACCEPTANCE.md) for what each check covers.

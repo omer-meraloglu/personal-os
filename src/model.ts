@@ -136,7 +136,7 @@ export function initial(): State {
     current: w.id,
     spaces: [w],
     profile: "My Mac",
-    route: "Home",
+    route: "Build",
     width: 244,
     collapsed: false,
     compact: false,

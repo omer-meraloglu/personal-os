@@ -1,3 +1,4 @@
+import { parseLimits, report } from "./limits";
 import { useEffect, useRef, useState } from "react";
 import { Terminal as XTerm } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
@@ -91,10 +92,30 @@ export default function Terminal({
     term.onData((data) => {
       if (state === "running") void os.input(session, data);
     });
+    let pending: number | undefined,
+      previous = "";
+    function scanLimits() {
+      if (pending !== undefined || (kind !== "claude" && kind !== "codex"))
+        return;
+      pending = window.setTimeout(() => {
+        pending = undefined;
+        if (disposed || state !== "running") return;
+        const b = term.buffer.active;
+        const rows = Array.from(
+          { length: term.rows },
+          (_, i) => b.getLine(b.baseY + i)?.translateToString(true) ?? "",
+        );
+        const limits = parseLimits(kind, rows);
+        const next = JSON.stringify(limits);
+        if (next !== previous) report(kind, limits);
+        previous = next;
+      }, 180);
+    }
     async function start() {
       if (disposed || state === "running" || state === "starting") return;
       setMessage("");
       change("starting");
+      previous = "";
       term.reset();
       fit();
       const key = crypto.randomUUID();
@@ -103,7 +124,10 @@ export default function Terminal({
       unsubscribe = os.subscribe(key, (event) => {
         if (event.data !== undefined) {
           const data = event.data;
-          term.write(data, () => void os.ack(key, data.length));
+          term.write(data, () => {
+            void os.ack(key, data.length);
+            if (!disposed) scanLimits();
+          });
         } else {
           change("exited", event.exitCode);
           setMessage("Exited with code " + event.exitCode);
@@ -148,6 +172,7 @@ export default function Terminal({
     });
     return () => {
       disposed = true;
+      clearTimeout(pending);
       observer.disconnect();
       unsubscribe();
       if (session) void os.stop(session);

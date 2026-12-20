@@ -15,6 +15,27 @@ if (process.platform === "darwin") {
 }
 const { spawn } = require("node-pty");
 
+const { subscriptionArgs } = require("./subscriptions.cjs");
+function terminalEnv(file, storage) {
+  const env = {
+    HOME: os.homedir(),
+    USER: os.userInfo().username,
+    LANG: process.env.LANG || "en_US.UTF-8",
+    TERM: "xterm-256color",
+    COLORTERM: "truecolor",
+    SHELL: storage.tools().shell,
+    PATH: [
+      path.dirname(file),
+      process.env.PATH,
+      "/usr/bin:/bin:/opt/homebrew/bin:/usr/local/bin",
+    ]
+      .filter(Boolean)
+      .join(":"),
+  };
+  for (const key of ["TMPDIR", "LOGNAME", "LC_CTYPE", "SSH_AUTH_SOCK"])
+    if (process.env[key]) env[key] = process.env[key];
+  return env;
+}
 const providers = ["claude", "codex"];
 const kinds = ["shell", "zsh", "bash", ...providers];
 function assert(ok) {
@@ -31,6 +52,18 @@ function executable(file) {
     return false;
   }
 }
+function nodeBins() {
+  const root = path.join(os.homedir(), ".nvm/versions/node");
+  try {
+    return fs
+      .readdirSync(root)
+      .filter((v) => /^v[0-9]+\.[0-9]+\.[0-9]+$/.test(v))
+      .sort((a, b) => b.localeCompare(a, "en", { numeric: true }))
+      .map((v) => path.join(root, v, "bin"));
+  } catch {
+    return [];
+  }
+}
 function tools(overrides) {
   const dirs = [
     ...new Set(
@@ -41,6 +74,7 @@ function tools(overrides) {
         "/usr/local/bin",
         "/usr/bin",
         "/bin",
+        ...nodeBins(),
       ].filter((p) => p.startsWith("/")),
     ),
   ];
@@ -164,25 +198,9 @@ function sessions(storage, emit, cleanShell = false) {
       const file = storage.tools()[kind];
       assert(file && executable(file));
       const cwd = storage.directory(dir);
-      const env = {
-        HOME: os.homedir(),
-        USER: os.userInfo().username,
-        LANG: process.env.LANG || "en_US.UTF-8",
-        TERM: "xterm-256color",
-        COLORTERM: "truecolor",
-        SHELL: storage.tools().shell,
-        PATH: [
-          path.dirname(file),
-          process.env.PATH,
-          "/usr/bin:/bin:/opt/homebrew/bin:/usr/local/bin",
-        ]
-          .filter(Boolean)
-          .join(":"),
-      };
-      for (const key of ["TMPDIR", "LOGNAME", "LC_CTYPE", "SSH_AUTH_SOCK"])
-        if (process.env[key]) env[key] = process.env[key];
+      const env = terminalEnv(file, storage);
       const args = providers.includes(kind)
-        ? []
+        ? subscriptionArgs(kind)
         : cleanShell
           ? file === "/bin/bash"
             ? ["--noprofile", "--norc"]
@@ -226,4 +244,4 @@ function sessions(storage, emit, cleanShell = false) {
     },
   };
 }
-module.exports = { sessions, store, providers };
+module.exports = { sessions, store, providers, terminalEnv };

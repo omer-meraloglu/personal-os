@@ -733,3 +733,82 @@ kbd {
     display: none;
   }
 }
+.plans {
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  padding: 3px 0;
+  margin: 2px 0;
+}
+.rail .plans button {
+  width: 100%;
+  position: relative;
+  height: 31px;
+}
+.plans small {
+  font-variant-numeric: tabular-nums;
+}
+.rail.compact .plans button {
+  justify-content: center;
+}
+.limitTrack {
+  position: absolute;
+  bottom: 1px;
+  left: 28px;
+  right: 9px;
+  height: 2px;
+  background: var(--line);
+  border-radius: 3px;
+  overflow: hidden;
+}
+.limitTrack span {
+  display: block;
+  height: 100%;
+  background: #ff996c;
+}
+.limitTrack.codex span {
+  background: #94c7ff;
+}
+.rail .planCard {
+  position: fixed;
+  inset: auto auto 68px 145px;
+  width: 265px;
+  margin: 0;
+  padding: 17px;
+  color: inherit;
+  background: rgb(var(--rgb) / 0.97);
+  line-height: 1.5;
+}
+.rail.compact .planCard {
+  left: 66px;
+}
+.planCard .row {
+  margin: 7px 0;
+  font-variant-numeric: tabular-nums;
+}
+.planCard button {
+  width: 100%;
+  justify-content: center;
+  margin-top: 5px;
+}
+.planCard p {
+  font-size: 12px;
+  margin: 12px 0;
+}
+.planCard code {
+  font-weight: 700;
+}
+@media (max-height: 760px) {
+  .rail {
+    gap: 0;
+    padding-top: 32px;
+  }
+  .rail .devices {
+    min-height: 48px;
+  }
+  .rail > button {
+    max-height: 30px;
+  }
+  .rail .profile {
+    display: none;
+  }
+}

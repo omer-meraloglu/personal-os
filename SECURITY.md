@@ -10,9 +10,9 @@ Legacy layout files, canvas notes, CLI grants, agent runs, usage and deals are s
 
 ## What can leave
 
-Hybrid and Cloud enable explicit external requests. Native confirmation shows destination and prompt content before a send. Private requests fail closed on an external destination. Credentials are encrypted by the native host and are never exported. Removing a saved key does not revoke it at its provider. Review [transport controls](docs/PROVIDERS.md). Model downloads use Ollama's registry after a separate confirmation. Agents and interactive CLI sessions have independent consent paths. A transfer can incur charges even if a job is cancelled.
+Home accepts only fixed local inference destinations. Existing encrypted cloud keys remain disabled until the user removes them in Privacy. Local + subscriptions allows Claude Code and Codex to use existing accounts. The native host verifies the CLI login type before dispatch. It never reads account tokens or passes API key variables. Only trust the selected executable and its configuration. A CLI can send project data off-device and use additional credits enabled by the account owner. Interactive prompts are controlled by the terminal user. Structured tasks retain per-call approval. See [provider controls](docs/PROVIDERS.md).
 
-The Privacy page lists saved credential names, folder grants, detected coding tools, active workspace information, library storage and assistant approvals. The assistant transfer log tracks approved sends and downloads. It cannot audit network traffic from other programs. Grant revocation clears folder and tool selections and terminates managed providers. A user shell still has ordinary account privileges. See [terminal boundaries](docs/security/TERMINALS.md).
+The Privacy page lists the count of disabled keys, folder grants, detected coding tools, active workspace information, library storage and assistant approvals. The assistant transfer log tracks approved sends and downloads. It cannot audit network traffic from other programs. Grant revocation clears folder and tool selections and terminates managed providers. A user shell still has ordinary account privileges. See [terminal boundaries](docs/security/TERMINALS.md).
 
 ## Untrusted input
 

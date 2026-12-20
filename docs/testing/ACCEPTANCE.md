@@ -1,3 +1,7 @@
+# 0.3.1 changes
+
+The local plus subscription model supersedes criteria 7, 8 and 10 below. Cloud model adapters were retired. Synthetic signed-in CLI terminals verified both remaining-usage displays, session reuse and switching back to Local. Live provider login and actual limits remain unverified. See [checkpoint 006](../checkpoints/006.md).
+
 # Personal intelligence preview · 0.3.0
 
 Verified means observed on the reference Mac within the stated scope. Partial means a working path has missing live integration or environmental coverage. The earlier 0.1 criteria follow for historical context.

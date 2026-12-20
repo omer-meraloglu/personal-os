@@ -1,4 +1,4 @@
-// Custom HTTPS routing requires a separate native approval before key entry.
+// Assistant generation is restricted to fixed loopback endpoints.
 const routing = require("./routing.cjs");
 const os = require("node:os");
 const fs = require("node:fs");
@@ -9,13 +9,6 @@ const endpoints = {
   "LM Studio": "http://127.0.0.1:1234/v1",
   "llama.cpp": "http://127.0.0.1:8080/v1",
   MLX: "http://127.0.0.1:8080/v1",
-  OpenAI: "https://api.openai.com/v1",
-  Anthropic: "https://api.anthropic.com/v1",
-  Gemini: "https://generativelanguage.googleapis.com/v1beta/openai",
-  Mistral: "https://api.mistral.ai/v1",
-  DeepSeek: "https://api.deepseek.com",
-  OpenRouter: "https://openrouter.ai/api/v1",
-  Custom: "",
 };
 const local = Object.keys(endpoints).filter((k) =>
   endpoints[k].startsWith("http://127.0.0.1:"),
@@ -34,11 +27,10 @@ const valid = (x) =>
 const choose = (x) => {
   if (
     !x ||
-    !["local", "hybrid", "cloud"].includes(x.mode) ||
+    !["local", "subscriptions"].includes(x.mode) ||
     typeof x.provider !== "string" ||
     !Object.hasOwn(endpoints, x.provider) ||
-    (x.mode === "local" && !local.includes(x.provider)) ||
-    (x.mode === "cloud" && local.includes(x.provider)) ||
+    !local.includes(x.provider) ||
     ![2048, 4096, 8192, 16384, 32768].includes(x.context) ||
     (x.model !== "" && !valid(x.model)) ||
     (x.embedding !== "" && !valid(x.embedding))
@@ -50,8 +42,6 @@ const choose = (x) => {
     model: x.model,
     context: x.context,
     embedding: x.embedding,
-    custom:
-      x.provider === "Custom" || x.custom ? routing.endpoint(x.custom) : "",
   };
 };
 class PublicError extends Error {}
@@ -117,7 +107,7 @@ function createInference({
   electron = require("electron"),
   fetch = globalThis.fetch,
 }) {
-  const { safeStorage, dialog } = electron;
+  const { dialog } = electron;
   const file = path.join(profile, "intelligence-v1.json");
   let config = defaults,
     keys = {},
@@ -125,7 +115,14 @@ function createInference({
     damaged = false;
   try {
     const saved = JSON.parse(fs.readFileSync(file, "utf8"));
-    config = choose(saved.config);
+    // Never reactivate a legacy external route or decrypt its saved keys.
+    const old = saved.config;
+    config =
+      ["cloud", "hybrid"].includes(old.mode) || !local.includes(old.provider)
+        ? local.includes(old.provider)
+          ? choose({ ...old, mode: "local" })
+          : defaults
+        : choose(old);
     keys = saved.keys;
     history = saved.history;
     if (
@@ -249,16 +246,6 @@ function createInference({
         50,
       ),
     );
-  function vault() {
-    check(
-      safeStorage.isEncryptionAvailable() &&
-        (process.platform !== "linux" ||
-          !["basic_text", "unknown", undefined].includes(
-            safeStorage.getSelectedStorageBackend?.(),
-          )),
-      "No secure OS credential service is available.",
-    );
-  }
   const delta = (id, text) => {
     if (!win.isDestroyed()) win.webContents.send("aiDelta", id, text);
   };
@@ -267,9 +254,9 @@ function createInference({
       ...config,
       memory: os.totalmem(),
       free: os.freemem(),
-      credentials: Object.keys(keys),
+      legacyKeys: Object.keys(keys).length,
       local,
-      endpoints: { ...endpoints, Custom: config.custom || "" },
+      endpoints: { ...endpoints },
       registry: Object.fromEntries(
         Object.keys(endpoints).map((k) => [
           k,
@@ -279,71 +266,32 @@ function createInference({
       history,
     }),
     aiConfigure: async (x) => {
-      const next = choose({
-        embedding: config.embedding,
-        ...x,
-        custom: x.provider === "Custom" ? x.custom : config.custom,
-      });
-      const changed = (next.custom || "") !== (config.custom || "");
-      if (
-        changed ||
-        next.mode !== config.mode ||
-        next.provider !== config.provider
-      ) {
+      const next = choose({ embedding: config.embedding, ...x });
+      if (next.mode !== config.mode || next.provider !== config.provider) {
         await confirm(
-          "Change assistant routing?",
-          next.mode +
-            " · " +
-            next.provider +
-            "\n" +
-            (next.provider === "Custom"
-              ? next.custom +
-                "/chat/completions" +
-                (changed && keys.Custom
-                  ? "\nThe saved custom key will be removed."
-                  : "")
-              : endpoints[next.provider]) +
+          "Change workspace providers?",
+          endpoints[next.provider] +
             "\n" +
             (next.mode === "local"
-              ? "External coding providers will be blocked."
-              : "External providers may send data off-device and incur charges. Each assistant transfer requires approval.") +
-            "\nTrust only local servers you control. A server can forward requests. Active assistant requests will stop.",
+              ? "Stop managed subscription terminals and block new ones."
+              : "Allow signed-in Claude Code and Codex CLIs. Confirm each launch. The CLI can send project data to its provider and use your plan allowance.") +
+            "\nHome chat stays on a trusted local runtime. Active requests will stop.",
           "Apply",
         );
       }
-      stop();
       const prev = config.mode;
-      const updated = { ...keys };
-      if (changed) delete updated.Custom;
-      save(next, updated);
+      save(next);
+      stop();
       if (prev !== next.mode) onModeChange(next.mode);
     },
-    aiCredential: (provider, key, custom) => {
-      check(
-        typeof provider === "string" &&
-          Object.hasOwn(endpoints, provider) &&
-          !local.includes(provider) &&
-          typeof key === "string" &&
-          (!key || /^[!-~]{4,4096}$/.test(key)),
-        "Enter a valid provider key.",
+    aiClearLegacyKeys: async () => {
+      if (!Object.keys(keys).length) return;
+      await confirm(
+        "Remove old API keys?",
+        "Delete the disabled keys saved by earlier versions on this Mac. Provider accounts are unaffected.",
+        "Remove",
       );
-      const updated = { ...keys };
-      if (key) {
-        vault();
-        const bound = provider === "Custom";
-        if (bound)
-          check(
-            config.provider === "Custom" && custom === config.custom,
-            "Apply the custom destination before storing a key.",
-          );
-        updated[provider] = safeStorage
-          .encryptString(
-            bound ? JSON.stringify({ base: config.custom, key }) : key,
-          )
-          .toString("base64");
-      } else delete updated[provider];
-      stop();
-      save(config, updated);
+      save(config, {});
     },
     aiRecommend: async (id, context, objective) => {
       routing.validatePreferences(context, objective);
@@ -400,7 +348,7 @@ function createInference({
         );
         return vector;
       }),
-    aiGenerate: (id, prompt, localOnly = false) =>
+    aiGenerate: (id, prompt) =>
       job(id, 240000, async (signal) => {
         check(
           typeof prompt === "string" &&
@@ -409,110 +357,56 @@ function createInference({
             !prompt.includes("\0"),
           "Provide up to 64,000 characters.",
         );
-        const { provider, model, context, mode } = config;
+        const { provider, model, context } = config;
         check(model, "Choose a model first.");
         const messages = [{ role: "user", content: prompt }],
-          base = provider === "Custom" ? config.custom : endpoints[provider],
-          headers = {};
-        if (local.includes(provider)) {
-          await installed(provider, model, signal);
-          if (provider === "Ollama") {
-            let answer = "",
-              done = false;
-            await request(
-              fetch,
-              ollama + "/chat",
-              signal,
-              {
-                model,
-                messages,
-                stream: true,
-                keep_alive: "2m",
-                options: {
-                  num_ctx: context,
-                  num_predict: Math.min(2048, context / 2),
-                },
-              },
-              {},
-              (row) => {
-                const text = row.message?.content;
-                if (typeof text === "string" && text) {
-                  answer += text;
-                  check(answer.length < 128000, "Reply too long.");
-                  delta(id, text);
-                }
-                if (row.done === true) done = true;
-              },
-            );
-            check(
-              done && answer.trim(),
-              "Incomplete Ollama reply. Try a different model or context size.",
-            );
-            return answer;
-          }
-        } else {
-          check(!localOnly && mode !== "local", "External inference blocked.");
-          check(keys[provider], "Add the provider key first.");
-          // Page the exact text rather than silently eliding documents in a native alert.
-          const chunks = prompt.match(/[\s\S]{1,720}/gu);
-          for (const [i, part] of chunks.entries()) {
-            await confirm(
-              "Send to " + provider + "?  " + (i + 1) + " / " + chunks.length,
-              base +
-                (provider === "Anthropic" ? "/messages" : "/chat/completions") +
-                " · " +
-                model +
-                "\nSelected for this assistant request. Charges may apply. Review the complete input below, including any attached context.\n\n" +
-                part,
-              i === chunks.length - 1 ? "Allow once" : "Review next",
-              signal,
-            );
-          }
-          signal.throwIfAborted();
-          vault();
-          let key = safeStorage.decryptString(
-            Buffer.from(keys[provider], "base64"),
-          );
-          if (provider === "Custom") {
-            const bound = JSON.parse(key);
-            check(
-              bound.base === base,
-              "Custom key is bound to another destination.",
-            );
-            key = bound.key;
-          }
-          if (provider === "Anthropic") {
-            headers["x-api-key"] = key;
-            headers["anthropic-version"] = "2023-06-01";
-          } else headers.Authorization = "Bearer " + key;
-          record(
-            "Send authorized",
-            provider === "Custom" ? base : provider,
-            model,
-            prompt.length,
-          );
-        }
-        const anthropic = provider === "Anthropic";
-        const data = await request(
-          fetch,
-          base + (anthropic ? "/messages" : "/chat/completions"),
-          signal,
-          {
-            model,
-            messages,
-            stream: false,
-            ...(provider === "OpenAI"
-              ? { max_completion_tokens: 2048, store: false }
-              : { max_tokens: 2048 }),
-          },
-          headers,
+          base = endpoints[provider];
+        check(
+          local.includes(provider),
+          "Only local models can answer in Home.",
         );
-        const answer = anthropic
-          ? data.content
-              ?.filter((x) => x.type === "text")
-              .map((x) => x.text)
-              .join("\n")
-          : data.choices?.[0]?.message?.content;
+        await installed(provider, model, signal);
+        if (provider === "Ollama") {
+          let answer = "",
+            done = false;
+          await request(
+            fetch,
+            ollama + "/chat",
+            signal,
+            {
+              model,
+              messages,
+              stream: true,
+              keep_alive: "2m",
+              options: {
+                num_ctx: context,
+                num_predict: Math.min(2048, context / 2),
+              },
+            },
+            {},
+            (row) => {
+              const text = row.message?.content;
+              if (typeof text === "string" && text) {
+                answer += text;
+                check(answer.length < 128000, "Reply too long.");
+                delta(id, text);
+              }
+              if (row.done === true) done = true;
+            },
+          );
+          check(
+            done && answer.trim(),
+            "Incomplete Ollama reply. Try a different model or context size.",
+          );
+          return answer;
+        }
+        const data = await request(fetch, base + "/chat/completions", signal, {
+          model,
+          messages,
+          stream: false,
+          max_tokens: 2048,
+        });
+        const answer = data.choices?.[0]?.message?.content;
         check(
           typeof answer === "string" &&
             answer.trim() &&

@@ -504,8 +504,8 @@ export function Runs({
             </div>
             {!remote.codex && !remote.claude && (
               <small>
-                External agents require Hybrid or Cloud mode and installed CLI
-                tools.
+                Enable Local + subscriptions in Models and sign in to Claude
+                Code or Codex to use your plan.
               </small>
             )}
             {actor.manager && engine !== "local" && (
@@ -641,7 +641,7 @@ export function Runs({
               {engine === "local"
                 ? "Rule-based text extraction on this Mac. AI instructions apply only to model runs."
                 : dynamic
-                  ? "Each session requires approval. Your task and relevant reports go to selected providers. CLI calls can incur charges. Up to " +
+                  ? "Each session requires approval. Your task and relevant reports go to selected providers. CLI runs use your subscription and any enabled extra usage. Up to " +
                     (2 + limit + Number(review) + 2 * Number(revise)) +
                     " calls."
                   : (engine !== "ollama"

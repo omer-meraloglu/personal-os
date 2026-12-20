@@ -1,3 +1,4 @@
+import Subscriptions from "./Subscriptions";
 import brand from "../desktop/brand.json";
 import {
   useSyncExternalStore,
@@ -231,6 +232,27 @@ function Desktop({ initial }: { initial: State }) {
       }
     } catch {
       fail("Use the desktop app to select a local directory.");
+    }
+  }
+  async function launchTerminal(kind: string) {
+    if (kind !== "claude" && kind !== "codex") {
+      act(kind);
+      return;
+    }
+    if (!api) return;
+    try {
+      const state = await api.aiStatus();
+      if (state.mode === "local")
+        await api.aiConfigure({
+          mode: "subscriptions",
+          model: state.model,
+          provider: state.provider,
+          context: state.context,
+          embedding: state.embedding,
+        });
+      act(kind);
+    } catch {
+      fail("Subscription terminal was not opened. Check Models and Settings.");
     }
   }
   function act(action: string, target = p) {
@@ -659,6 +681,20 @@ function Desktop({ initial }: { initial: State }) {
             </>
           )}
         </button>
+        <Subscriptions
+          compact={!!s.compact}
+          active={(kind) => running.some((panel) => panel.kind === kind)}
+          settings={() => navigate("Models")}
+          open={async (kind) => {
+            const existing = running.find((panel) => panel.kind === kind);
+            if (existing) {
+              navigate("Build");
+              focus(existing.id);
+              return;
+            }
+            await launchTerminal(kind);
+          }}
+        />
         {modules.slice(10).map((m) => (
           <button
             key={m.name}
@@ -736,7 +772,7 @@ function Desktop({ initial }: { initial: State }) {
                     ? "Start shell"
                     : info?.tools[t.toLowerCase()] || "CLI not detected"
                 }
-                onClick={() => act(t.toLowerCase())}
+                onClick={() => launchTerminal(t.toLowerCase())}
               >
                 {t === "Shell" && <SquareTerminal />}
                 {t}
@@ -1131,7 +1167,9 @@ function Desktop({ initial }: { initial: State }) {
                       {(["zsh", "bash", "claude", "codex"] as const).map(
                         (k) => (
                           <div className="row" key={k}>
-                            <button onClick={() => act(k)}>Launch {k}</button>
+                            <button onClick={() => launchTerminal(k)}>
+                              Launch {k}
+                            </button>
                             <small className="truncate">
                               {info?.tools[k] || "Not found"}
                             </small>

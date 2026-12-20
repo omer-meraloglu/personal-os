@@ -1,11 +1,10 @@
-type AIMode = "local" | "hybrid" | "cloud";
+type AIMode = "local" | "subscriptions";
 type AIConfig = {
   mode: AIMode;
   provider: string;
   model: string;
   context: number;
   embedding: string;
-  custom?: string;
 };
 type Capability = {
   local: boolean;
@@ -31,7 +30,7 @@ type AIModel = {
 type AIStatus = AIConfig & {
   memory: number;
   free: number;
-  credentials: string[];
+  legacyKeys: number;
   registry: Record<string, Capability>;
   endpoints: Record<string, string>;
   local: string[];
@@ -60,7 +59,7 @@ interface IntelligenceBridge {
   aiGenerate(id: string, prompt: string, localOnly?: boolean): Promise<string>;
   aiEmbed(text: string): Promise<number[]>;
   aiCancel(id: string): Promise<void>;
-  aiCredential(provider: string, key: string, custom?: string): Promise<void>;
+  aiClearLegacyKeys(): Promise<void>;
   aiImport(id: string, expected: string): Promise<string>;
   aiManage(
     id: string,

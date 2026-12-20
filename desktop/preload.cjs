@@ -15,7 +15,7 @@ for (const key of [
   "aiConfigure",
   "aiImport",
   "aiManage",
-  "aiCredential",
+  "aiClearLegacyKeys",
   "aiEmbed",
   "agentBegin",
   "agentEnd",

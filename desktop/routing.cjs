@@ -1,21 +1,5 @@
 // A recommendation never changes the active provider or starts inference.
 const GiB = 1024 ** 3;
-function endpoint(raw) {
-  if (
-    typeof raw !== "string" ||
-    raw.length > 255 ||
-    !/^https:\/\/(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}(?:\/[a-zA-Z0-9_-]+)*\/?$/.test(
-      raw,
-    ) ||
-    /\.(?:localhost|local|internal|test|invalid|home|lan|arpa|onion)(?:\/|$)|xn--/.test(
-      raw,
-    )
-  )
-    throw Error(
-      "Use a trusted HTTPS domain and optional API path, without credentials, query, IP or custom port.",
-    );
-  return raw.replace(/\/$/, "");
-}
 function capabilities(provider, isLocal, details = {}) {
   const reported = Array.isArray(details.capabilities)
     ? details.capabilities
@@ -72,4 +56,4 @@ function recommend(models, context, objective, memory) {
   }
   return candidates.sort((a, b) => b.score - a.score)[0] || null;
 }
-module.exports = { endpoint, capabilities, recommend, validatePreferences };
+module.exports = { capabilities, recommend, validatePreferences };

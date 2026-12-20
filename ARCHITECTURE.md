@@ -19,7 +19,7 @@ The v1 workspace remains authoritative for routing, geometry and PTY metadata. A
 | Personal records | desktop/library.cjs | SQLite v1, encrypted JSON per record with workspace and ID authenticated. One transaction per batch. 12 MiB and 5,000 records per workspace. |
 | File extraction | desktop/documents.cjs and scripts/extract.swift | User-picked copies. UTF-8 or bounded native extraction. No recursive folder grant. |
 | Retrieval | src/intelligence/data.ts and retrieval.ts | Normalized keywords and recency ordering. Optional local model-specific vectors on overlapping passages. Explicit evidence selection. |
-| Assistant | desktop/inference.cjs, desktop/routing.cjs, src/inference.d.ts | Validated destinations, user-directed routing, cancellation and credential handling in main. No provider key is returned to the renderer. |
+| Assistant | desktop/inference.cjs, desktop/routing.cjs, src/inference.d.ts | Fixed local generation endpoints. Subscription checks in desktop/subscriptions.cjs guard both managed terminal and worker launches. src/limits.ts reads only rendered CLI usage rows and keeps numeric snapshots in memory. |
 | Agent control | src/agents/runner.ts, delegate.ts, desktop/provider.cjs | Bounded child scheduling and persisted events. Native process limits, per-call authorization and shutdown. See docs/AGENT_RUNTIME.md. |
 | Code review | desktop/project.cjs | Short-lived file selection and review tickets. Check one patch against its source and export separately. No direct writes to the checkout. |
 | Personal actions | src/intelligence/data.ts and Library.tsx | Explicit drafts, review schedules, previews and transactional task or note changes. Undo checks output changes first. |

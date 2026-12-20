@@ -1,4 +1,8 @@
 // Main process only. No arbitrary command, URL, environment or cwd is exposed.
+const {
+  subscriptionArgs,
+  requireSubscription,
+} = require("./subscriptions.cjs");
 const { spawn } = require("node:child_process");
 const { mkdtemp, rm } = require("node:fs/promises");
 const os = require("node:os");
@@ -64,25 +68,34 @@ const claudeArgs = [
 async function cli(file, prompt, signal, provider) {
   const cwd = await mkdtemp(path.join(os.tmpdir(), "personal-os-agent-"));
   try {
+    const env = {
+      HOME: os.homedir(),
+      TMPDIR: os.tmpdir(),
+      LANG: "en_US.UTF-8",
+      PATH: [
+        path.dirname(file),
+        "/opt/homebrew/bin",
+        "/usr/local/bin",
+        "/usr/bin",
+        "/bin",
+      ].join(":"),
+    };
+    await requireSubscription(file, provider, cwd, env, signal);
     signal.throwIfAborted();
     return await new Promise((resolve, reject) => {
-      const child = spawn(file, provider === "claude" ? claudeArgs : cliArgs, {
-        cwd,
-        detached: true,
-        stdio: ["pipe", "pipe", "ignore"],
-        env: {
-          HOME: os.homedir(),
-          TMPDIR: os.tmpdir(),
-          LANG: "en_US.UTF-8",
-          PATH: [
-            path.dirname(file),
-            "/opt/homebrew/bin",
-            "/usr/local/bin",
-            "/usr/bin",
-            "/bin",
-          ].join(":"),
+      const child = spawn(
+        file,
+        [
+          ...subscriptionArgs(provider),
+          ...(provider === "claude" ? claudeArgs : cliArgs),
+        ],
+        {
+          cwd,
+          detached: true,
+          stdio: ["pipe", "pipe", "ignore"],
+          env,
         },
-      });
+      );
       let output = "",
         oversize = false;
       const stop = () => {
@@ -223,7 +236,7 @@ function agents({
     try {
       if (provider !== "ollama") {
         check(
-          ["hybrid", "cloud"].includes(mode()),
+          mode() === "subscriptions",
           "External agents are disabled in Local mode.",
         );
         run.file = getFile(provider);
@@ -248,7 +261,7 @@ function agents({
       if (
         !ok ||
         run.abort.signal.aborted ||
-        (provider !== "ollama" && !["hybrid", "cloud"].includes(mode()))
+        (provider !== "ollama" && !(mode() === "subscriptions"))
       )
         return false;
       run.timer = setTimeout(() => agentEnd(id), 15 * 60 * 1000);
@@ -270,7 +283,7 @@ function agents({
     );
     function checkPermission() {
       check(
-        ["hybrid", "cloud"].includes(mode()),
+        mode() === "subscriptions",
         "External agents are disabled in Local mode.",
       );
       check(

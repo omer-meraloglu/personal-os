@@ -9,10 +9,10 @@ import {
   receipt,
 } from "../src/intelligence/data";
 import { initial, read } from "../src/model";
-it("new profiles start with the assistant, existing workspaces reopen exactly", () => {
+it("new profiles start in Build, existing workspaces reopen exactly", () => {
   const d = initial();
-  expect(d.route).toBe("Home");
-  d.route = "Build";
+  expect(d.route).toBe("Build");
+  d.route = "Home";
   expect(read(JSON.stringify(d))).toEqual(d);
 });
 it("matches keywords and ranks only compatible local vectors", () => {

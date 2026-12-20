@@ -10,7 +10,8 @@ const os = require("node:os");
 const fs = require("node:fs");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
-const { sessions, store, providers } = require("./runtime.cjs");
+const { requireSubscription } = require("./subscriptions.cjs");
+const { sessions, store, providers, terminalEnv } = require("./runtime.cjs");
 const brand = require("./brand.json");
 app.setName(brand.product);
 const profile =
@@ -122,7 +123,7 @@ else {
                 pages.length,
               detail:
                 file +
-                "\nThis request may incur charges. Review the text before sending.\n\n" +
+                "\nThis request uses your subscription and any enabled extra usage. Review the text before sending.\n\n" +
                 page,
               buttons: [
                 "Cancel",
@@ -146,7 +147,7 @@ else {
               ? (provider === "claude" ? "Claude Code" : "Codex") +
                 " CLI: " +
                 file +
-                "\nUses your signed-in provider account and may incur charges. Only proceed if you trust this executable."
+                "\nUses your subscription and any enabled extra usage. Only proceed if you trust this executable."
               : "Ollama: " +
                 model +
                 " on 127.0.0.1:11434\nOnly proceed if you trust this local service and model.";
@@ -242,7 +243,7 @@ else {
         try {
           if (providers.includes(kind)) {
             if (inference.mode() === "local")
-              return "External CLI blocked in Local mode. Choose Hybrid or Cloud in Models first.";
+              return "External CLI blocked in Local mode. Enable Local + subscriptions in Models first.";
             const file = storage.tools()[kind];
             if (!file)
               return "CLI unavailable. Choose its executable in Settings.";
@@ -253,7 +254,7 @@ else {
                 file +
                 "\nDirectory: " +
                 storage.directory(cwd) +
-                "\nThis CLI may access your account, files and paid services.",
+                "\nUse your existing subscription. The CLI can access project files and send data to your provider. Extra usage settings on your plan still apply.",
               buttons: ["Cancel", "Launch"],
               defaultId: 0,
               cancelId: 0,
@@ -261,6 +262,21 @@ else {
             if (
               inference.mode() === "local" ||
               response !== 1 ||
+              file !== storage.tools()[kind]
+            )
+              return "Launch canceled";
+            try {
+              await requireSubscription(
+                file,
+                kind,
+                storage.directory(cwd),
+                terminalEnv(file, storage),
+              );
+            } catch (e) {
+              return e.message;
+            }
+            if (
+              inference.mode() !== "subscriptions" ||
               file !== storage.tools()[kind]
             )
               return "Launch canceled";
